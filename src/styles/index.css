@@ -620,3 +620,22 @@ body {
   to { opacity: 1; transform: none; }
 }
 .m3-dialog-enter { animation: m3DialogEnter 0.24s var(--m3-motion-emphasized) both; }
+
+/* ===== QR読取枠（常に中央・正方形） ===== */
+:root { --scan-size: min(320px, 42vh); }
+@media (max-width: 839px) {
+  :root { --scan-size: min(calc(100vw - 48px), 380px, 47vh); }
+}
+@media (max-height: 640px) {
+  :root { --scan-size: 200px; }
+}
+.finder { width: var(--scan-size); height: var(--scan-size); }
+.scan-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--scan-size) - 48px);
+  height: calc(var(--scan-size) - 48px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

@@ -61,7 +61,6 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
         role="button"
         aria-label="QRコード読取を拡大"
       >
-        {/* 映像は常に表示。起動前・失敗時はプレースホルダーを重ねる */}
         <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay />
 
         {!running && (
@@ -71,16 +70,13 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
           </div>
         )}
 
-        <div className="absolute inset-6 pointer-events-none">
+        {/* 正方形の枠は常に中央に固定（拡大しても大きさは変わらない） */}
+        <div className="scan-frame">
           <div className="absolute top-0 left-0 w-8 h-8 border-t-[3.5px] border-l-[3.5px] border-m3-primaryContainer rounded-tl-xl" />
           <div className="absolute top-0 right-0 w-8 h-8 border-t-[3.5px] border-r-[3.5px] border-m3-primaryContainer rounded-tr-xl" />
           <div className="absolute bottom-0 left-0 w-8 h-8 border-b-[3.5px] border-l-[3.5px] border-m3-primaryContainer rounded-bl-xl" />
           <div className="absolute bottom-0 right-0 w-8 h-8 border-b-[3.5px] border-r-[3.5px] border-m3-primaryContainer rounded-br-xl" />
         </div>
-
-        {running && !done && (
-          <div className="absolute left-5 right-5 h-[2.5px] bg-m3-primaryContainer shadow-[0_0_12px_#D3E3FD] m3-scan-beam" />
-        )}
 
         {done && (
           <div className="absolute inset-0 bg-m3-success/95 flex flex-col items-center justify-center text-white m3-view-enter">
