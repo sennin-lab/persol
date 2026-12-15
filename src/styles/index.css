@@ -386,8 +386,8 @@ body {
   margin-bottom: 3mm;
 }
 .front-qr {
-  width: 23mm;
-  height: 23mm;
+  width: 28mm;
+  height: 28mm;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -639,3 +639,6 @@ body {
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+
+/* 拡大中は、ブラウザのスクロールに奪われず画面のどこでもスワイプできる */
+.finder.expanded { touch-action: none; }

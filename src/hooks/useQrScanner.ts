@@ -1,24 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import jsQR from 'jsqr';
+import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
+import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { notify } from '../lib/snackbar';
 
-interface BarcodeDetectorLike {
-  detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>;
-}
-type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
-
-// 画面の正方形の枠（映像の中央）の範囲。枠より少し広めに取る
-const CENTER_RATIO = 0.9;
-// 解析用に拡大して読む大きさ（px）
-const CENTER_TARGET_PX = 720;
-const FULL_TARGET_PX = 1080;
-// 読み取りの間隔（ms）。端末の負荷を抑える
-const SCAN_INTERVAL_MS = 100;
-
 /**
- * カメラでQRを連続読取する。
+ * カメラでQRを連続読取する（ZXing / TRY_HARDER）。
+ * 画面に表示されたQRやぼやけたQRも読み取れるよう、強めの解析を使う。
  * onRaw が true を返したら読取を終了する。
- * ネイティブ BarcodeDetector があれば優先し、なければ jsQR で読む。
  */
 export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -34,76 +22,14 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
     if (!enabled) return;
 
     let stopped = false;
+    let accepted = false;
     let stream: MediaStream | null = null;
-    let raf = 0;
-    let lastScan = 0;
+    let controls: IScannerControls | null = null;
 
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
-    const detector = Detector ? new Detector({ formats: ['qr_code'] }) : null;
-
-    // 指定範囲を白い余白付きのキャンバスに拡大して、jsQR で読む
-    const decodeRegion = (
-      video: HTMLVideoElement,
-      sx: number,
-      sy: number,
-      sw: number,
-      sh: number,
-      targetPx: number,
-    ): string | null => {
-      if (!ctx) return null;
-      const scale = targetPx / Math.max(sw, sh);
-      const w = Math.round(sw * scale);
-      const h = Math.round(sh * scale);
-      const pad = Math.round(Math.min(w, h) * 0.08);
-
-      canvas.width = w + pad * 2;
-      canvas.height = h + pad * 2;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(video, sx, sy, sw, sh, pad, pad, w, h);
-
-      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      return jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data ?? null;
-    };
-
-    const decodeFrame = (video: HTMLVideoElement): string | null => {
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      const side = Math.min(vw, vh) * CENTER_RATIO;
-      // 1) 枠の中央（ユーザーが合わせている範囲）を優先して読む
-      const center = decodeRegion(video, (vw - side) / 2, (vh - side) / 2, side, side, CENTER_TARGET_PX);
-      if (center) return center;
-      // 2) 見つからなければ映像全体から探す
-      return decodeRegion(video, 0, 0, vw, vh, FULL_TARGET_PX);
-    };
-
-    const tick = async (now: number) => {
-      if (stopped) return;
-      if (now - lastScan < SCAN_INTERVAL_MS) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      lastScan = now;
-
-      const video = videoRef.current;
-      if (video && video.readyState >= 2 && video.videoWidth > 0) {
-        let raw: string | null = null;
-        if (detector) {
-          try {
-            raw = (await detector.detect(video))[0]?.rawValue ?? null;
-          } catch {
-            raw = null;
-          }
-        }
-        if (stopped) return;
-        if (!raw) raw = decodeFrame(video);
-        if (raw && onRawRef.current(raw)) return;
-      }
-      if (!stopped) raf = requestAnimationFrame(tick);
-    };
+    const hints = new Map<DecodeHintType, unknown>();
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.QR_CODE]);
+    hints.set(DecodeHintType.TRY_HARDER, true);
+    const reader = new BrowserMultiFormatReader(hints);
 
     const start = async () => {
       let media: MediaStream;
@@ -125,6 +51,7 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
         media.getTracks().forEach((track) => track.stop());
         return;
       }
+
       stream = media;
       const video = videoRef.current;
       if (!video) return;
@@ -134,16 +61,34 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
       } catch {
         /* 再生失敗は無視 */
       }
+      if (stopped) return;
+
       setFailed(false);
       setRunning(true);
-      raf = requestAnimationFrame(tick);
+
+      try {
+        const c = await reader.decodeFromVideoElement(video, (result) => {
+          if (accepted || stopped || !result) return;
+          if (onRawRef.current(result.getText())) {
+            accepted = true;
+            controls?.stop();
+          }
+        });
+        if (stopped || accepted) c.stop();
+        else controls = c;
+      } catch {
+        if (!stopped) {
+          setFailed(true);
+          notify('QRの読み取りを開始できませんでした', 'err');
+        }
+      }
     };
 
     void start();
 
     return () => {
       stopped = true;
-      cancelAnimationFrame(raf);
+      controls?.stop();
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
       setRunning(false);

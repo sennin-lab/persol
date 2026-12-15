@@ -7,8 +7,8 @@ interface ScanStepProps {
   onRaw: (raw: string) => boolean;
 }
 
-// 下へこの距離以上ドラッグしたら通常サイズに戻す
-const COLLAPSE_DRAG_PX = 90;
+// この距離以上スワイプしたら通常サイズに戻す（どの方向でも可）
+const COLLAPSE_SWIPE_PX = 60;
 // ドラッグ直後に発生するクリックを無視する時間（ms）
 const CLICK_GUARD_MS = 350;
 
@@ -18,7 +18,7 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
   const [expanded, setExpanded] = useState(false);
   const finderRef = useRef<HTMLDivElement>(null);
   const firstRect = useRef<DOMRect | null>(null);
-  const dragStart = useRef<{ y: number; dy: number } | null>(null);
+  const dragStart = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const lastDragEnd = useRef(0);
 
   const changeSize = (next: boolean) => {
@@ -57,10 +57,10 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [expanded]);
 
-  // 拡大中の下方向ドラッグ：指に合わせて動かし、離したときに縮小するか戻すか決める
+  // 拡大中はどこでスワイプしても、一定以上動かせば通常サイズに戻る
   const handleDragDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!expanded || (e.target as HTMLElement).closest('button')) return;
-    dragStart.current = { y: e.clientY, dy: 0 };
+    dragStart.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
     if (finderRef.current) finderRef.current.style.transition = 'none';
   };
 
@@ -68,8 +68,10 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
     const d = dragStart.current;
     const el = finderRef.current;
     if (!d || !el) return;
-    d.dy = Math.max(0, e.clientY - d.y);
-    el.style.transform = `translateY(${d.dy}px)`;
+    d.dx = e.clientX - d.x;
+    d.dy = e.clientY - d.y;
+    // 下方向だけ指に合わせて動かす（視覚的な手応え）
+    el.style.transform = d.dy > 0 ? `translateY(${d.dy}px)` : 'none';
   };
 
   const handleDragEnd = () => {
@@ -78,8 +80,9 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
     dragStart.current = null;
     if (!d || !el) return;
 
-    lastDragEnd.current = Date.now();
-    if (d.dy > COLLAPSE_DRAG_PX) {
+    const distance = Math.hypot(d.dx, d.dy);
+    if (distance > 8) lastDragEnd.current = Date.now();
+    if (distance >= COLLAPSE_SWIPE_PX) {
       changeSize(false);
       return;
     }
