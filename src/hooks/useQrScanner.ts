@@ -3,6 +3,7 @@ import {
   BarcodeFormat,
   BinaryBitmap,
   DecodeHintType,
+  GlobalHistogramBinarizer,
   HybridBinarizer,
   QRCodeReader,
   RGBLuminanceSource,
@@ -10,8 +11,8 @@ import {
 import { notify } from '../lib/snackbar';
 
 // 解析に使う映像の最大サイズ（px）と読み取り間隔（ms）
-const MAX_SIDE = 1280;
-const SCAN_INTERVAL_MS = 120;
+const MAX_SIDE = 960;
+const SCAN_INTERVAL_MS = 150;
 // 枠の範囲（映像の中央）。枠より少し広めに取る
 const CENTER_RATIO = 0.9;
 
@@ -58,15 +59,47 @@ function describeCameraError(e: unknown): string {
   }
 }
 
+/** 明るさの範囲を広げる（薄いコントラストの画面撮影に効く） */
+function stretchContrast(gray: Uint8ClampedArray): void {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+  const tail = gray.length * 0.01;
+
+  let lo = 0;
+  let acc = 0;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc > tail) {
+      lo = i;
+      break;
+    }
+  }
+  let hi = 255;
+  acc = 0;
+  for (let i = 255; i >= 0; i--) {
+    acc += hist[i];
+    if (acc > tail) {
+      hi = i;
+      break;
+    }
+  }
+
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < gray.length; i++) {
+    gray[i] = ((gray[i] - lo) * 255) / span;
+  }
+}
+
 /**
  * カメラでQRを連続読取する（ZXing の QRCodeReader を直接使用）。
+ * 二値化の方式を2種類試し、コントラストを補正してから読む。
  * onRaw が true を返したら読取を終了する。
- * カメラの失敗（error）と、読み取りの成否は別々に扱う。
  */
 export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [videoInfo, setVideoInfo] = useState<string | null>(null);
   const onRawRef = useRef(onRaw);
 
   useEffect(() => {
@@ -88,7 +121,21 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
     hints.set(DecodeHintType.TRY_HARDER, true);
     const reader = new QRCodeReader();
 
-    // 映像の一部を切り出して、グレースケールにして読む
+    // 2種類の二値化で読む。見つからなければ null
+    const tryDecode = (source: RGBLuminanceSource): string | null => {
+      try {
+        return reader.decode(new BinaryBitmap(new HybridBinarizer(source)), hints).getText();
+      } catch {
+        /* 次の方式へ */
+      }
+      try {
+        return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), hints).getText();
+      } catch {
+        return null;
+      }
+    };
+
+    // 映像の一部を切り出し、白い余白を付けて、グレースケールで読む
     const decodeRegion = (
       video: HTMLVideoElement,
       sx: number,
@@ -100,23 +147,27 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
       const scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
       const w = Math.max(1, Math.round(sw * scale));
       const h = Math.max(1, Math.round(sh * scale));
-      canvas.width = w;
-      canvas.height = h;
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      const pad = Math.round(Math.min(w, h) * 0.06);
+      const cw = w + pad * 2;
+      const ch = h + pad * 2;
 
-      const { data } = ctx.getImageData(0, 0, w, h);
-      const gray = new Uint8ClampedArray(w * h);
+      canvas.width = cw;
+      canvas.height = ch;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(video, sx, sy, sw, sh, pad, pad, w, h);
+
+      const { data } = ctx.getImageData(0, 0, cw, ch);
+      const gray = new Uint8ClampedArray(cw * ch);
       for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
         gray[i] = (data[p] * 299 + data[p + 1] * 587 + data[p + 2] * 114) / 1000;
       }
 
-      try {
-        const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(gray, w, h)));
-        return reader.decode(bitmap, hints).getText();
-      } catch {
-        // 見つからなかった場合は例外になるので、null として次のフレームへ
-        return null;
-      }
+      // そのまま読めなければ、コントラストを広げて再挑戦
+      const direct = tryDecode(new RGBLuminanceSource(gray, cw, ch));
+      if (direct) return direct;
+      stretchContrast(gray);
+      return tryDecode(new RGBLuminanceSource(gray, cw, ch));
     };
 
     const decodeFrame = (video: HTMLVideoElement): string | null => {
@@ -132,13 +183,18 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
 
     const tick = (now: number) => {
       if (stopped) return;
-      if (now - lastScan >= SCAN_INTERVAL_MS) {
-        lastScan = now;
-        const video = videoRef.current;
-        if (video && video.readyState >= 2 && video.videoWidth > 0) {
-          const raw = decodeFrame(video);
-          if (raw && onRawRef.current(raw)) return;
+      // 1フレームの処理で例外が出ても読み取りを止めない
+      try {
+        if (now - lastScan >= SCAN_INTERVAL_MS) {
+          lastScan = now;
+          const video = videoRef.current;
+          if (video && video.readyState >= 2 && video.videoWidth > 0) {
+            const raw = decodeFrame(video);
+            if (raw && onRawRef.current(raw)) return;
+          }
         }
+      } catch {
+        /* 次のフレームで再試行 */
       }
       raf = requestAnimationFrame(tick);
     };
@@ -161,6 +217,14 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
       stream = media;
       const video = videoRef.current;
       if (!video) return;
+
+      // iOS / 自動再生の制約に対応するため、属性を直接設定する
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.setAttribute('muted', '');
+      video.autoplay = true;
       video.srcObject = media;
       try {
         await video.play();
@@ -171,6 +235,7 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
 
       setError(null);
       setRunning(true);
+      setVideoInfo(video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : null);
       raf = requestAnimationFrame(tick);
     };
 
@@ -182,8 +247,9 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
       setRunning(false);
+      setVideoInfo(null);
     };
   }, [enabled]);
 
-  return { videoRef, running, error };
+  return { videoRef, running, error, videoInfo };
 }

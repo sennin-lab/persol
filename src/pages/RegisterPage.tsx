@@ -36,6 +36,7 @@ export function RegisterPage() {
   const [step, setStep] = useState<RegisterStep>('scan');
   const [pass, setPass] = useState<AccessPass | null>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const lastInvalid = useRef<string | null>(null);
 
   // 読取完了の演出を見せてから PIN 設定へ
@@ -48,7 +49,7 @@ export function RegisterPage() {
   // カメラの読取結果を受ける。受理したら true を返す
   const handleRaw = (raw: string): boolean => {
     // 登録済みの案内を表示中は、読み取りを受け付けない
-    if (pass || duplicateId) return false;
+    if (pass || duplicateOpen) return false;
 
     const parsed = parseAccessPass(raw);
     if (!parsed) {
@@ -63,6 +64,7 @@ export function RegisterPage() {
     if (state.cards.some((c) => c.id === parsed.id)) {
       feedback('err');
       setDuplicateId(parsed.id);
+      setDuplicateOpen(true);
       return false;
     }
 
@@ -90,11 +92,11 @@ export function RegisterPage() {
       </div>
 
       <AlertDialog
-        open={duplicateId !== null}
+        open={duplicateOpen}
         icon="fa-solid fa-triangle-exclamation"
         title="登録済みのカードです"
         confirmLabel="OK"
-        onConfirm={() => setDuplicateId(null)}
+        onConfirm={() => setDuplicateOpen(false)}
       >
         「{duplicateId}」は既に登録されています。
         <br />

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useFeedback } from '../../hooks/useFeedback';
 import { cardSubtitle } from '../../lib/format';
 import { notify } from '../../lib/snackbar';
@@ -8,12 +10,22 @@ export function CardManagement() {
   const { state, dispatch } = useAppStore();
   const navigate = useNavigate();
   const feedback = useFeedback();
+  // 対象は閉じた後のアニメーション中も保持する
+  const [target, setTarget] = useState<{ key: string; id: string } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const remove = (key: string, id: string) => {
-    if (!window.confirm(`${id} を削除しますか？`)) return;
-    feedback('tap');
-    dispatch({ type: 'card/delete', key });
-    notify('カードを削除しました');
+  const askRemove = (key: string, id: string) => {
+    setTarget({ key, id });
+    setConfirmOpen(true);
+  };
+
+  const removeConfirmed = () => {
+    if (target) {
+      feedback('tap');
+      dispatch({ type: 'card/delete', key: target.key });
+      notify('カードを削除しました');
+    }
+    setConfirmOpen(false);
   };
 
   const unlock = (key: string) => {
@@ -47,7 +59,8 @@ export function CardManagement() {
               <div className="text-[14px] font-semibold text-m3-onSurface truncate">{card.id}</div>
               <div className="font-mono text-[11px] text-m3-onSurfaceVariant truncate">
                 {cardSubtitle(card)}
-                {card.locked ? ' · ロック中' : ''}{card.suspended ? ' · 停止中' : ''}
+                {card.locked ? ' · ロック中' : ''}
+                {card.suspended ? ' · 停止中' : ''}
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -62,7 +75,7 @@ export function CardManagement() {
               )}
               <button
                 type="button"
-                onClick={() => remove(card.key, card.id)}
+                onClick={() => askRemove(card.key, card.id)}
                 aria-label={`${card.id} を削除`}
                 className="m3-ripple-host w-9 h-9 rounded-full text-m3-error hover:bg-m3-errorContainer/70 flex items-center justify-center"
               >
@@ -72,6 +85,20 @@ export function CardManagement() {
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        icon="fa-regular fa-trash-can"
+        title="カードを削除しますか？"
+        confirmLabel="削除する"
+        danger
+        onConfirm={removeConfirmed}
+        onCancel={() => setConfirmOpen(false)}
+      >
+        「{target?.id}」を削除します。
+        <br />
+        この操作は取り消せません。
+      </ConfirmDialog>
     </>
   );
 }

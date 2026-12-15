@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Modal } from './Modal';
 
 interface AlertDialogProps {
   open: boolean;
@@ -10,27 +11,13 @@ interface AlertDialogProps {
 }
 
 export function AlertDialog({ open, icon, title, confirmLabel, onConfirm, children }: AlertDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onConfirm();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onConfirm]);
-
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-6" role="alertdialog" aria-modal="true" aria-labelledby="alert-dialog-title">
-      <div className="absolute inset-0 bg-black/40 m3-scrim-enter" onClick={onConfirm} />
-      <div className="relative w-full max-w-[340px] rounded-[28px] bg-m3-surfaceContainerHigh p-6 space-y-4 shadow-xl m3-dialog-enter">
+    <Modal open={open} onClose={onConfirm}>
+      <div className="rounded-[28px] bg-m3-surfaceContainerHigh p-6 space-y-4 shadow-xl">
         <div className="w-12 h-12 rounded-full bg-m3-errorContainer text-m3-onErrorContainer flex items-center justify-center text-xl mx-auto">
           <i className={icon} />
         </div>
-        <h2 id="alert-dialog-title" className="text-center text-[20px] font-bold text-m3-onSurface">
-          {title}
-        </h2>
+        <h2 className="text-center text-[20px] font-bold text-m3-onSurface">{title}</h2>
         <div className="text-center text-[14px] leading-relaxed text-m3-onSurfaceVariant">{children}</div>
         <div className="flex justify-end pt-1">
           <button
@@ -42,6 +29,6 @@ export function AlertDialog({ open, icon, title, confirmLabel, onConfirm, childr
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

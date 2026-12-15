@@ -14,7 +14,7 @@ const CLICK_GUARD_MS = 350;
 
 export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
   // 同じ要素を拡大するので、カメラのストリームは切れない
-  const { videoRef, running, error } = useQrScanner(scanning, onRaw);
+  const { videoRef, running, error, videoInfo } = useQrScanner(scanning, onRaw);
   const [expanded, setExpanded] = useState(false);
   const finderRef = useRef<HTMLDivElement>(null);
   const firstRect = useRef<DOMRect | null>(null);
@@ -156,6 +156,11 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
         )}
       </div>
 
+      {running && (
+        <p className="text-center text-[11px] text-m3-onSurfaceVariant">
+          読み取り中{videoInfo ? `（映像 ${videoInfo}）` : '（映像が届いていません）'}
+        </p>
+      )}
       <p className="text-center text-[12px] text-m3-onSurfaceVariant">
         カードのQRコードをかざしてください（タップで拡大）
       </p>

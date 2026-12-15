@@ -15,17 +15,12 @@ export function AccountPage() {
 
   const mock = (label: string) => {
     feedback('tap');
-    notify(`${label}はモックアップのため準備中です`);
+    notify(`${label}は準備中です`);
   };
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="アカウント" />
-
-      <div className="self-start inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-m3-secondaryContainer text-m3-onSecondaryContainer text-[11px] font-semibold">
-        <i className="fa-solid fa-flask" />
-        モックアップ（未接続）
-      </div>
 
       <div className="p-6 rounded-[28px] bg-m3-surfaceContainerLow flex flex-col items-center gap-3 text-center">
         <div className="w-20 h-20 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer flex items-center justify-center text-3xl font-bold">

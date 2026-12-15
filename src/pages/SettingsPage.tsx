@@ -111,7 +111,7 @@ export function SettingsPage() {
           >
             <span className="flex items-center gap-3 text-[14px] font-semibold text-m3-onSurface">
               <i className="fa-solid fa-key text-m3-primary w-4 text-center" />
-              OAuth 2.0 認証を体験
+              外部連携を体験
             </span>
             <i className="fa-solid fa-chevron-right text-m3-outline text-xs" />
           </button>

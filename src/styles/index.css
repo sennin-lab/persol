@@ -642,3 +642,15 @@ body {
 
 /* 拡大中は、ブラウザのスクロールに奪われず画面のどこでもスワイプできる */
 .finder.expanded { touch-action: none; }
+
+/* ===== モーダル（下からせり上がる表示・下へ戻る退場） ===== */
+@keyframes m3ModalEnter {
+  from { opacity: 0; transform: translateY(48px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes m3ModalExit {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(48px) scale(0.97); }
+}
+.m3-modal-enter { animation: m3ModalEnter 0.32s var(--m3-motion-emphasized) both; }
+.m3-modal-exit { animation: m3ModalExit 0.24s var(--m3-motion-standard) both; }
