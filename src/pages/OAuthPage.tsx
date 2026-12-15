@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CardListItem } from '../components/card/CardListItem';
 import { SuccessMark } from '../components/common/SuccessMark';
@@ -8,7 +8,6 @@ const APP_NAME = 'サンプル連携アプリ';
 const DEVELOPER = 'example-dev';
 
 const DEVELOPER_DETAILS = [
-  { label: '開発者', value: DEVELOPER },
   { label: '連絡先', value: 'support@example.com' },
   { label: 'ウェブサイト', value: 'example.com' },
   { label: '公開日', value: '2026/11/01' },
@@ -40,27 +39,39 @@ function PageTop({ onBack, label }: { onBack: () => void; label: string }) {
   );
 }
 
-/** アプリ情報。行を押すと、開発者の詳細が下へ伸びるように開く */
+/** アプリ情報。「開発者」の行を押すと、詳細が上下に伸縮して開閉する */
 function AppInfoCard() {
   const [open, setOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+
+  // 中身の実際の高さを測り、0 ↔ その高さ で伸縮させる
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    setHeight(open ? el.scrollHeight : 0);
+  }, [open]);
+
   return (
     <div className="rounded-[24px] border border-m3-outlineVariant/60 bg-m3-surfaceContainerLowest shadow-sm overflow-hidden">
+      <div className="flex items-center gap-4 p-4">
+        <div className="w-12 h-12 rounded-2xl bg-m3-secondaryContainer text-m3-onSecondaryContainer flex items-center justify-center text-[18px] font-bold shrink-0">
+          S
+        </div>
+        <div className="min-w-0 flex-1 text-[15px] font-bold truncate">{APP_NAME}</div>
+      </div>
+
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center gap-4 p-4 text-left hover:bg-m3-surfaceContainerLow transition-colors"
+        className="w-full flex items-center justify-between gap-3 border-t border-m3-outlineVariant/40 px-4 py-3.5 text-left hover:bg-m3-surfaceContainerLow transition-colors"
       >
-        <div className="w-12 h-12 rounded-2xl bg-m3-secondaryContainer text-m3-onSecondaryContainer flex items-center justify-center text-[18px] font-bold shrink-0">
-          S
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-bold truncate">{APP_NAME}</div>
-          <div className="flex items-center gap-1.5 text-[12px] text-m3-onSurfaceVariant">
-            <span>開発者：{DEVELOPER}</span>
-            <i className="fa-solid fa-circle-check text-m3-primary text-[11px]" />
-          </div>
-        </div>
+        <span className="flex items-center gap-2 text-[13px]">
+          <span className="text-m3-onSurfaceVariant">開発者</span>
+          <span className="font-semibold">{DEVELOPER}</span>
+          <i className="fa-solid fa-circle-check text-m3-primary text-[11px]" />
+        </span>
         <i
           className={`fa-solid fa-chevron-down text-xs text-m3-onSurfaceVariant transition-transform duration-300 ${
             open ? 'rotate-180' : ''
@@ -68,19 +79,16 @@ function AppInfoCard() {
         />
       </button>
 
-      {/* 高さを 0 → 自動 に伸ばして開く */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateRows: open ? '1fr' : '0fr',
-          transition: 'grid-template-rows 0.34s var(--m3-motion-emphasized)',
+          height,
+          opacity: open ? 1 : 0,
+          overflow: 'hidden',
+          transition: 'height 0.36s var(--m3-motion-emphasized), opacity 0.3s var(--m3-motion-standard)',
         }}
       >
-        <div className="overflow-hidden">
-          <dl
-            className="space-y-2.5 border-t border-m3-outlineVariant/40 px-4 pb-4 pt-3 text-[13px]"
-            style={{ opacity: open ? 1 : 0, transition: 'opacity 0.25s var(--m3-motion-standard)' }}
-          >
+        <div ref={bodyRef}>
+          <dl className="space-y-2.5 px-4 pb-4 pt-1 text-[13px]">
             {DEVELOPER_DETAILS.map((d) => (
               <div key={d.label} className="flex justify-between gap-4">
                 <dt className="text-m3-onSurfaceVariant shrink-0">{d.label}</dt>

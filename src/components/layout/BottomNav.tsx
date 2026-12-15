@@ -27,10 +27,11 @@ const ITEMS: { to: string; label: string; icon: ReactNode }[] = [
 ];
 
 interface BottomNavProps {
+  sidebarOpen: boolean;
   onToggleSidebar: () => void;
 }
 
-export function BottomNav({ onToggleSidebar }: BottomNavProps) {
+export function BottomNav({ sidebarOpen, onToggleSidebar }: BottomNavProps) {
   return (
     <nav
       className="m3-nav"
@@ -39,9 +40,15 @@ export function BottomNav({ onToggleSidebar }: BottomNavProps) {
         if (e.target === e.currentTarget) onToggleSidebar();
       }}
     >
-      <button type="button" onClick={onToggleSidebar} className="m3-nav-toggle" aria-label="サイドバーを開閉">
-        <i className="fa-solid fa-bars text-[17px]" />
-        <span className="m3-nav-label text-[13px] font-semibold text-m3-onSurface">メニュー</span>
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        className="m3-nav-toggle"
+        aria-label={sidebarOpen ? 'サイドバーを閉じる' : 'サイドバーを開く'}
+        aria-expanded={sidebarOpen}
+      >
+        <span className="m3-nav-toggle-label text-[13px] font-semibold text-m3-onSurface">メニュー</span>
+        <i className={`fa-solid ${sidebarOpen ? 'fa-chevron-left' : 'fa-chevron-right'} text-[12px]`} />
       </button>
 
       {ITEMS.map((item) => (

@@ -1,15 +1,27 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
+const ON_TRACK = [11, 87, 208]; // #0B57D0（オン）
+const OFF_TRACK = [225, 231, 240]; // #E1E7F0（オフ）
+const OFF_BORDER = [116, 119, 117]; // #747775
+const OFF_THUMB = [116, 119, 117];
+const WHITE = [255, 255, 255];
+
+const THUMB_TRAVEL = 20;
+const SWIPE_MIN = 10;
+
+/** 2色の間を、進み具合（0〜1）で混ぜる */
+function mix(from: number[], to: number[], t: number): string {
+  const c = from.map((v, i) => Math.round(v + (to[i] - v) * t));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
 interface SwitchProps {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
 }
 
-const THUMB_TRAVEL = 20;
-const SWIPE_MIN = 10;
-
-/** タップで切替、左右スワイプでも ON / OFF できる */
+/** タップ・左右スワイプで切替。スライド中は丸が膨らみ、色がオン/オフの間で変化する */
 export function Switch({ checked, onChange, label }: SwitchProps) {
   const startX = useRef<number | null>(null);
   const swiped = useRef(false);
@@ -18,6 +30,13 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
 
   const base = checked ? THUMB_TRAVEL : 0;
   const thumbX = dragging ? Math.min(THUMB_TRAVEL, Math.max(0, base + dx)) : base;
+  // 0 = オフ、1 = オン。スライド中は丸の位置から進み具合を求める
+  const progress = dragging ? thumbX / THUMB_TRAVEL : checked ? 1 : 0;
+
+  const trackColor = mix(OFF_TRACK, ON_TRACK, progress);
+  const borderColor = mix(OFF_BORDER, ON_TRACK, progress);
+  const thumbColor = mix(OFF_THUMB, WHITE, progress);
+  const thumbScale = dragging ? 1.18 : 1;
 
   const handleDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     startX.current = e.clientX;
@@ -40,7 +59,6 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
     setDx(0);
 
     if (Math.abs(delta) >= SWIPE_MIN) {
-      // スワイプ後のクリックは無視する
       swiped.current = true;
       const next = base + delta >= THUMB_TRAVEL / 2;
       if (next !== checked) onChange(next);
@@ -70,17 +88,19 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
         setDx(0);
       }}
       onClick={handleClick}
-      className={`relative shrink-0 w-[52px] h-[32px] rounded-full border-2 touch-pan-y transition-colors duration-200 ${
-        checked ? 'bg-m3-primary border-m3-primary' : 'bg-m3-surfaceContainerHighest border-m3-outline'
-      }`}
+      className="relative shrink-0 w-[52px] h-[32px] rounded-full border-2 touch-pan-y"
+      style={{
+        backgroundColor: trackColor,
+        borderColor,
+        transition: dragging ? 'none' : 'background-color 0.25s, border-color 0.25s',
+      }}
     >
       <span
-        className={`absolute top-[4px] left-[4px] w-5 h-5 rounded-full ${
-          checked ? 'bg-m3-onPrimary' : 'bg-m3-outline'
-        }`}
+        className="absolute top-[4px] left-[4px] w-5 h-5 rounded-full"
         style={{
-          transform: `translateX(${thumbX}px)`,
-          transition: dragging ? 'none' : 'transform 0.2s var(--m3-motion-standard)',
+          backgroundColor: thumbColor,
+          transform: `translateX(${thumbX}px) scale(${thumbScale})`,
+          transition: dragging ? 'none' : 'transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1)',
         }}
       />
     </button>

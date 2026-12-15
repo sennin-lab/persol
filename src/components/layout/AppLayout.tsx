@@ -52,7 +52,7 @@ export function AppLayout() {
 
   return (
     <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
-      <BottomNav onToggleSidebar={() => setSidebarOpen((v) => !v)} />
+      <BottomNav sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((v) => !v)} />
       <div className="app-body">
         <AppHeader />
         {!online && (

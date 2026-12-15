@@ -756,3 +756,11 @@ body {
   to { opacity: 1; transform: none; }
 }
 .snackbar-item { animation: m3SnackSpring 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* ===== サイドバー（PC）：閉じていても項目名を表示 ===== */
+@media (min-width: 840px) {
+  .app-shell:not(.sidebar-open) .m3-nav { width: 96px; }
+  .app-shell:not(.sidebar-open) .m3-nav-label { display: inline; }
+  .app-shell:not(.sidebar-open) .m3-nav-toggle-label { display: none; }
+  .app-shell.sidebar-open .m3-nav-toggle { justify-content: space-between; }
+}
