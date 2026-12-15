@@ -14,7 +14,7 @@ const CLICK_GUARD_MS = 350;
 
 export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
   // 同じ要素を拡大するので、カメラのストリームは切れない
-  const { videoRef, running, failed } = useQrScanner(scanning, onRaw);
+  const { videoRef, running, error } = useQrScanner(scanning, onRaw);
   const [expanded, setExpanded] = useState(false);
   const finderRef = useRef<HTMLDivElement>(null);
   const firstRect = useRef<DOMRect | null>(null);
@@ -112,8 +112,8 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
 
         {!running && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80">
-            <i className={`fa-solid ${failed ? 'fa-video-slash' : 'fa-camera'} text-5xl`} />
-            <span className="text-[13px]">{failed ? 'カメラを利用できません' : 'カメラを起動しています…'}</span>
+            <i className={`fa-solid ${error ? 'fa-video-slash' : 'fa-camera'} text-5xl`} />
+            <span className="px-6 text-center text-[13px]">{error ?? 'カメラを起動しています…'}</span>
           </div>
         )}
 
