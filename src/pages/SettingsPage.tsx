@@ -1,4 +1,5 @@
 import { PageHeader } from '../components/common/PageHeader';
+import { CardManagement } from '../components/settings/CardManagement';
 import { Switch } from '../components/common/Switch';
 import { enableGyro } from '../lib/gyro';
 import { notify } from '../lib/snackbar';
@@ -69,6 +70,8 @@ export function SettingsPage() {
           </div>
         ))}
       </div>
+
+      <CardManagement />
 
       <div className="text-[12px] font-semibold text-m3-onSurfaceVariant px-1 pt-2">アプリ情報</div>
       <div className="rounded-[24px] bg-m3-surfaceContainerLow overflow-hidden divide-y divide-m3-outlineVariant/40">

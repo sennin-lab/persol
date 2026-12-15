@@ -8,8 +8,8 @@ export const CARD_W_PX = (91 / 25.4) * 96;
 export const CARD_H_PX = (55 / 25.4) * 96;
 
 export const DEFAULT_SETTINGS: Settings = {
-  gyro: true,
-  sound: true,
+  gyro: false,
+  sound: false,
   haptic: false,
 };
 
@@ -25,10 +25,3 @@ export const ACCESS_PASS_DEFAULTS = {
   contact: 'MAIL: xianrensugar@gmail.com',
   issuerInfo: 'sorachat運営チーム',
 } as const;
-
-// サンプルQR（発行システムのQRデータと同じ形式）
-export const PRESET_QR_DATA: string[] = [
-  JSON.stringify({ id: 'PASS-101', exp: '2027-03-31' }),
-  JSON.stringify({ id: 'PASS-102', exp: '2027-06-30' }),
-  JSON.stringify({ id: 'PASS-103' }),
-];

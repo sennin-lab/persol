@@ -17,6 +17,7 @@ export interface PassCard extends AccessPass {
   failedAttempts: number;
   locked: boolean;
   flipped: boolean;
+  suspended: boolean;
 }
 
 export interface Settings {

@@ -1,6 +1,5 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQrScanner } from '../../hooks/useQrScanner';
-import { randomPassPayload } from '../../lib/passParser';
-import { PresetQrList } from './PresetQrList';
 
 interface ScanStepProps {
   scanning: boolean;
@@ -9,11 +8,59 @@ interface ScanStepProps {
 }
 
 export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
+  // 同じ要素を拡大するので、カメラのストリームは切れない
   const { videoRef, running } = useQrScanner(scanning, onRaw);
+  const [expanded, setExpanded] = useState(false);
+  const finderRef = useRef<HTMLDivElement>(null);
+  const firstRect = useRef<DOMRect | null>(null);
+
+  const changeSize = (next: boolean) => {
+    firstRect.current = finderRef.current?.getBoundingClientRect() ?? null;
+    setExpanded(next);
+  };
+
+  // FLIP：変更前の位置・サイズから現在の位置へ変形アニメーションする
+  useLayoutEffect(() => {
+    const el = finderRef.current;
+    const first = firstRect.current;
+    firstRect.current = null;
+    if (!el || !first) return;
+
+    const last = el.getBoundingClientRect();
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    const sx = first.width / last.width;
+    const sy = first.height / last.height;
+
+    el.style.transition = 'none';
+    el.style.transformOrigin = 'top left';
+    el.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    void el.offsetWidth;
+    el.style.transition = 'transform 0.42s var(--m3-motion-emphasized)';
+    el.style.transform = 'none';
+  }, [expanded]);
+
+  // Escape で縮小
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') changeSize(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
 
   return (
     <div className="space-y-4">
-      <div className="finder">
+      <div
+        ref={finderRef}
+        className={`finder ${expanded ? 'expanded' : 'cursor-zoom-in'}`}
+        onClick={() => {
+          if (!expanded) changeSize(true);
+        }}
+        role="button"
+        aria-label="QRコード読取を拡大"
+      >
         <video
           ref={videoRef}
           className={`absolute inset-0 w-full h-full object-cover ${running ? '' : 'hidden'}`}
@@ -44,24 +91,29 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
             <span className="text-base font-semibold">読取完了</span>
           </div>
         )}
+
+        {expanded ? (
+          <button
+            type="button"
+            aria-label="拡大を閉じる"
+            onClick={(e) => {
+              e.stopPropagation();
+              changeSize(false);
+            }}
+            className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-black/50 text-white flex items-center justify-center"
+          >
+            <i className="fa-solid fa-xmark" />
+          </button>
+        ) : (
+          <div className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center text-xs pointer-events-none">
+            <i className="fa-solid fa-expand" />
+          </div>
+        )}
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[12px] font-semibold text-m3-onSurfaceVariant">サンプルQR</span>
-          {scanning && (
-            <button
-              type="button"
-              onClick={() => onRaw(randomPassPayload())}
-              className="m3-ripple-host px-3 py-1 rounded-full text-[12px] font-semibold text-m3-primary hover:bg-m3-primary/10 inline-flex items-center gap-1.5"
-            >
-              <i className="fa-solid fa-wand-magic-sparkles" />
-              ランダム生成
-            </button>
-          )}
-        </div>
-        <PresetQrList onPick={(raw) => onRaw(raw)} />
-      </div>
+      <p className="text-center text-[12px] text-m3-onSurfaceVariant">
+        カードのQRコードをかざしてください（タップで拡大）
+      </p>
     </div>
   );
 }

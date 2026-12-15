@@ -1,5 +1,4 @@
 import { MAX_ATTEMPTS } from '../constants/app';
-import { makePass } from '../lib/passParser';
 import { loadSettings } from '../lib/storage';
 import type { Feedback, PassCard, SettingKey, Settings } from '../types';
 
@@ -16,23 +15,16 @@ export type AppAction =
   | { type: 'card/setActive'; key: string }
   | { type: 'card/flip'; key: string }
   | { type: 'card/unlock'; key: string }
+  | { type: 'card/toggleSuspend'; key: string }
   | { type: 'auth/fail'; key: string }
   | { type: 'auth/success'; key: string }
   | { type: 'settings/set'; key: SettingKey; value: boolean }
   | { type: 'feedback/play'; feedback: Feedback };
 
 export function createInitialState(): AppState {
-  const sample: PassCard = {
-    ...makePass({ id: 'PASS-001', exp: '2027-03-31' }),
-    key: 'card-1',
-    pin: '1234',
-    failedAttempts: 0,
-    locked: false,
-    flipped: false,
-  };
   return {
-    cards: [sample],
-    activeCardId: sample.key,
+    cards: [],
+    activeCardId: null,
     settings: loadSettings(),
     authSuccessCount: 0,
   };
@@ -86,6 +78,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         authSuccessCount: state.authSuccessCount + 1,
         cards: mapCard(state.cards, action.key, (card) => ({ ...card, failedAttempts: 0 })),
+      };
+
+    case 'card/toggleSuspend':
+      return {
+        ...state,
+        cards: mapCard(state.cards, action.key, (card) => ({ ...card, suspended: !card.suspended })),
       };
 
     case 'settings/set':

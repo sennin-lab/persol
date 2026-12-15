@@ -87,7 +87,7 @@ export function AuthPage() {
   };
 
   const handleChange = (next: string) => {
-    if (!card || card.locked) return;
+    if (!card || card.locked || card.suspended) return;
     setError('');
     setValue(next);
     if (next.length === PIN_LENGTH) {
@@ -198,7 +198,26 @@ export function AuthPage() {
           </span>
         </button>
 
-        {card.locked ? (
+        {card.suspended ? (
+          <div className="p-6 rounded-[28px] bg-m3-surfaceContainerHighest text-m3-onSurface text-center space-y-4 m3-view-enter">
+            <div className="w-14 h-14 rounded-full bg-m3-surfaceContainer flex items-center justify-center text-xl mx-auto">
+              <i className="fa-solid fa-pause" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-[16px] font-bold">カードは停止中です</div>
+              <div className="text-[12px] text-m3-onSurfaceVariant">
+                認証するには、カード情報から再開してください
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/home')}
+              className="m3-ripple-host px-5 py-2.5 rounded-full bg-m3-primary text-m3-onPrimary text-[13px] font-semibold"
+            >
+              ホームへ
+            </button>
+          </div>
+        ) : card.locked ? (
           <div className="p-6 rounded-[28px] bg-m3-errorContainer text-m3-onErrorContainer text-center space-y-4 m3-view-enter">
             <div className="w-14 h-14 rounded-full bg-m3-error text-m3-onError flex items-center justify-center text-xl mx-auto">
               <i className="fa-solid fa-lock" />
@@ -238,14 +257,10 @@ export function AuthPage() {
     );
   }
 
-  // ① カード選択
+  // ① カード選択（ステップ表示は出さない）
   return (
     <div className="flex flex-col gap-4">
       <div className="space-y-1.5 pt-1">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-m3-surfaceContainerLow text-[12px] font-medium text-m3-onSurfaceVariant">
-          <i className="fa-solid fa-shield-halved text-m3-primary" />
-          <span>STEP 1 / 2</span>
-        </div>
         <div className="text-[20px] font-bold text-m3-onSurface tracking-tight">どのカードで認証しますか？</div>
         <div className="text-[12px] text-m3-onSurfaceVariant">認証に使用するカードを選択してください</div>
       </div>

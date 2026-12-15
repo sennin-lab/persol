@@ -38,10 +38,3 @@ export function parseAccessPass(raw: string): AccessPass | null {
   if (!id) return null;
   return { ...makePass({ ...data, id }), qr: text };
 }
-
-/** ランダム生成のQRペイロード */
-export function randomPassPayload(): string {
-  const digits = String(Math.floor(100 + Math.random() * 900));
-  const year = 2027 + Math.floor(Math.random() * 3);
-  return JSON.stringify({ id: `PASS-${digits}`, exp: `${year}-03-31` });
-}

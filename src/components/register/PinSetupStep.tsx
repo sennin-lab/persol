@@ -43,6 +43,7 @@ export function PinSetupStep({ pass, onBack }: PinSetupStepProps) {
           failedAttempts: 0,
           locked: false,
           flipped: false,
+          suspended: false,
         },
       });
       notify('カードを登録しました', 'ok');

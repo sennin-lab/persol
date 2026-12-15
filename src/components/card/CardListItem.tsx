@@ -34,7 +34,7 @@ export function CardListItem({ card, selected, onClick, trailing }: CardListItem
           <div className="text-[14px] font-bold truncate">{card.id}</div>
           <div className="font-mono text-[11px] opacity-75 truncate">
             {cardSubtitle(card)}
-            {card.locked ? ' · ロック中' : ''}
+            {card.locked ? ' · ロック中' : ''}{card.suspended ? ' · 停止中' : ''}
           </div>
         </div>
       </div>

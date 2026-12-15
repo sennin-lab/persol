@@ -13,6 +13,7 @@
   --secondary: #3478b9;
   --light: #edf5fc;
   --border: #d8e3ef;
+  --content-max: 520px;
 }
 
 html,
@@ -59,7 +60,7 @@ body {
 }
 .app-header-inner {
   width: 100%;
-  max-width: 520px;
+  max-width: var(--content-max);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -81,7 +82,7 @@ body {
   gap: 16px;
   flex: 1 0 auto;
   width: 100%;
-  max-width: 520px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -150,7 +151,7 @@ body {
   0% { opacity: 0; transform: translateY(12px) scale(0.985); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-.m3-view-enter { animation: m3ContainerEnter 0.35s var(--m3-motion-emphasized) forwards; }
+.m3-view-enter { animation: m3ContainerEnter 0.35s var(--m3-motion-emphasized); }
 
 @keyframes m3Shake {
   0%, 100% { transform: translateX(0); }
@@ -313,6 +314,7 @@ body {
 
 /* ===== PC：ナビレール（840px以上） ===== */
 @media (min-width: 840px) {
+  :root { --content-max: 960px; }
   .app-shell { flex-direction: row; }
   .m3-nav {
     flex-direction: column;
@@ -507,7 +509,7 @@ body {
 }
 .sheet-panel {
   width: 100%;
-  max-width: 520px;
+  max-width: var(--content-max);
   margin: 0 auto;
   background: #F0F4F9;
   border-radius: 28px 28px 0 0;
@@ -549,3 +551,52 @@ body {
   .id1-flipper { display: flex; flex-direction: column; gap: 6mm; transform: none !important; transition: none; }
   .id1-face { position: relative !important; transform: none !important; backface-visibility: visible; }
 }
+
+/* ===== カード切替（スワイプ） ===== */
+.card-slot { width: 100%; }
+@keyframes slideFromRight {
+  from { opacity: 0; transform: translateX(48px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slideFromLeft {
+  from { opacity: 0; transform: translateX(-48px); }
+  to { opacity: 1; transform: none; }
+}
+.slide-next { animation: slideFromRight 0.35s var(--m3-motion-emphasized) both; }
+.slide-prev { animation: slideFromLeft 0.35s var(--m3-motion-emphasized) both; }
+
+/* ===== QR読取の拡大（fixed表示） ===== */
+.finder.expanded {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: var(--vh, 100dvh);
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  z-index: 60;
+}
+
+/* ===== 汎用ボトムシート ===== */
+.sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.sheet-root .sheet-panel {
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+@keyframes m3SheetExit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
+}
+@keyframes m3ScrimExit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.m3-sheet-exit { animation: m3SheetExit 0.28s var(--m3-motion-standard) forwards; }
+.m3-scrim-exit { animation: m3ScrimExit 0.24s var(--m3-motion-standard) forwards; }
