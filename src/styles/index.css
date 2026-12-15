@@ -600,3 +600,23 @@ body {
 }
 .m3-sheet-exit { animation: m3SheetExit 0.28s var(--m3-motion-standard) forwards; }
 .m3-scrim-exit { animation: m3ScrimExit 0.24s var(--m3-motion-standard) forwards; }
+
+/* ===== オフライン表示 ===== */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #FFF4CE;
+  color: #5A4300;
+}
+
+/* ===== ダイアログ ===== */
+@keyframes m3DialogEnter {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+.m3-dialog-enter { animation: m3DialogEnter 0.24s var(--m3-motion-emphasized) both; }

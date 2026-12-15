@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScanStep } from '../components/register/ScanStep';
+import { AlertDialog } from '../components/common/AlertDialog';
 import { PinSetupStep } from '../components/register/PinSetupStep';
+import { ScanStep } from '../components/register/ScanStep';
 import { useFeedback } from '../hooks/useFeedback';
 import { parseAccessPass } from '../lib/passParser';
 import { notify } from '../lib/snackbar';
@@ -34,7 +35,8 @@ export function RegisterPage() {
   const feedback = useFeedback();
   const [step, setStep] = useState<RegisterStep>('scan');
   const [pass, setPass] = useState<AccessPass | null>(null);
-  const lastRejected = useRef<string | null>(null);
+  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const lastInvalid = useRef<string | null>(null);
 
   // 読取完了の演出を見せてから PIN 設定へ
   useEffect(() => {
@@ -43,14 +45,15 @@ export function RegisterPage() {
     return () => window.clearTimeout(timer);
   }, [pass]);
 
-  // カメラ・サンプルQR共通の受け口。受理したら true を返す
+  // カメラの読取結果を受ける。受理したら true を返す
   const handleRaw = (raw: string): boolean => {
-    if (pass) return false;
+    // 登録済みの案内を表示中は、読み取りを受け付けない
+    if (pass || duplicateId) return false;
 
     const parsed = parseAccessPass(raw);
     if (!parsed) {
-      if (lastRejected.current !== raw) {
-        lastRejected.current = raw;
+      if (lastInvalid.current !== raw) {
+        lastInvalid.current = raw;
         feedback('err');
         notify('対応していないQRコードです', 'err');
       }
@@ -58,15 +61,12 @@ export function RegisterPage() {
     }
 
     if (state.cards.some((c) => c.id === parsed.id)) {
-      if (lastRejected.current !== raw) {
-        lastRejected.current = raw;
-        feedback('err');
-        notify('このカードは登録済みです', 'err');
-      }
+      feedback('err');
+      setDuplicateId(parsed.id);
       return false;
     }
 
-    lastRejected.current = null;
+    lastInvalid.current = null;
     feedback('scan');
     setPass(parsed);
     return true;
@@ -75,17 +75,31 @@ export function RegisterPage() {
   const reset = () => {
     setPass(null);
     setStep('scan');
-    lastRejected.current = null;
+    lastInvalid.current = null;
   };
 
   return (
-    <div className="flex flex-col gap-3 flex-1">
-      <StepChips step={step} />
-      {step === 'scan' ? (
-        <ScanStep scanning={pass === null} done={pass !== null} onRaw={handleRaw} />
-      ) : (
-        pass && <PinSetupStep pass={pass} onBack={reset} />
-      )}
-    </div>
+    <>
+      <div className="flex flex-col gap-3 flex-1">
+        <StepChips step={step} />
+        {step === 'scan' ? (
+          <ScanStep scanning={pass === null} done={pass !== null} onRaw={handleRaw} />
+        ) : (
+          pass && <PinSetupStep pass={pass} onBack={reset} />
+        )}
+      </div>
+
+      <AlertDialog
+        open={duplicateId !== null}
+        icon="fa-solid fa-triangle-exclamation"
+        title="登録済みのカードです"
+        confirmLabel="OK"
+        onConfirm={() => setDuplicateId(null)}
+      >
+        「{duplicateId}」は既に登録されています。
+        <br />
+        同じカードは重ねて登録できません。
+      </AlertDialog>
+    </>
   );
 }

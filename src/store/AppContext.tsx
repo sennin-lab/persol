@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
 import { middlewares } from '../middleware';
+import { saveCards } from '../lib/storage';
 import type { Dispatch, MiddlewareAPI } from '../middleware/types';
 import { appReducer, createInitialState, type AppState } from './reducer';
 
@@ -14,6 +15,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, rawDispatch] = useReducer(appReducer, undefined, createInitialState);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  // カードは端末に保存し、オフラインでも表示できるようにする
+  useEffect(() => {
+    saveCards(state.cards);
+  }, [state.cards]);
 
   // ミドルウェアを連結した dispatch を作る
   const dispatch = useMemo<Dispatch>(() => {

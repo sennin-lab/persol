@@ -14,6 +14,7 @@ type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetect
 export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
   const onRawRef = useRef(onRaw);
 
   useEffect(() => {
@@ -76,7 +77,8 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
           audio: false,
         });
       } catch {
-        notify('カメラを利用できないためサンプルを使用してください', 'err');
+        setFailed(true);
+        notify('カメラを利用できません。ブラウザのカメラ許可を確認してください', 'err');
         return;
       }
       if (stopped) {
@@ -92,6 +94,7 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
       } catch {
         /* 再生失敗は無視 */
       }
+      setFailed(false);
       setRunning(true);
       raf = requestAnimationFrame(() => void tick());
     };
@@ -107,5 +110,5 @@ export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) 
     };
   }, [enabled]);
 
-  return { videoRef, running };
+  return { videoRef, running, failed };
 }

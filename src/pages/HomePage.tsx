@@ -92,22 +92,21 @@ export function HomePage() {
           <AccessCard card={card} onTap={flip} />
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            {card.suspended && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-m3-surfaceContainerHighest text-[12px] font-semibold text-m3-onSurfaceVariant">
-                <i className="fa-solid fa-pause" />
-                停止中
-              </span>
-            )}
-          </div>
+        {/* 中央寄せ：停止中の表示 → カード情報ボタン */}
+        <div className="flex flex-col items-center gap-2">
+          {card.suspended && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-m3-surfaceContainerHighest text-[12px] font-semibold text-m3-onSurfaceVariant">
+              <i className="fa-solid fa-pause" />
+              停止中
+            </span>
+          )}
           <button
             type="button"
             onClick={() => {
               feedback('tap');
               setInfoOpen(true);
             }}
-            className="m3-ripple-host inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-m3-surfaceContainerLow hover:bg-m3-surfaceContainer text-[12px] font-semibold text-m3-primary"
+            className="m3-ripple-host inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-m3-surfaceContainerLow hover:bg-m3-surfaceContainer text-[12px] font-semibold text-m3-primary"
           >
             <i className="fa-solid fa-circle-info" />
             カード情報

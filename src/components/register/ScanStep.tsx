@@ -9,7 +9,7 @@ interface ScanStepProps {
 
 export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
   // 同じ要素を拡大するので、カメラのストリームは切れない
-  const { videoRef, running } = useQrScanner(scanning, onRaw);
+  const { videoRef, running, failed } = useQrScanner(scanning, onRaw);
   const [expanded, setExpanded] = useState(false);
   const finderRef = useRef<HTMLDivElement>(null);
   const firstRect = useRef<DOMRect | null>(null);
@@ -61,16 +61,13 @@ export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
         role="button"
         aria-label="QRコード読取を拡大"
       >
-        <video
-          ref={videoRef}
-          className={`absolute inset-0 w-full h-full object-cover ${running ? '' : 'hidden'}`}
-          playsInline
-          muted
-        />
+        {/* 映像は常に表示。起動前・失敗時はプレースホルダーを重ねる */}
+        <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay />
 
         {!running && (
-          <div className="w-36 h-36 bg-white rounded-3xl p-3.5 flex items-center justify-center shadow-md">
-            <i className="fa-solid fa-qrcode text-[#1F1F1F] text-[112px]" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80">
+            <i className={`fa-solid ${failed ? 'fa-video-slash' : 'fa-camera'} text-5xl`} />
+            <span className="text-[13px]">{failed ? 'カメラを利用できません' : 'カメラを起動しています…'}</span>
           </div>
         )}
 

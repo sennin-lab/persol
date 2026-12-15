@@ -1,5 +1,5 @@
 import { MAX_ATTEMPTS } from '../constants/app';
-import { loadSettings } from '../lib/storage';
+import { loadCards, loadSettings } from '../lib/storage';
 import type { Feedback, PassCard, SettingKey, Settings } from '../types';
 
 export interface AppState {
@@ -22,9 +22,10 @@ export type AppAction =
   | { type: 'feedback/play'; feedback: Feedback };
 
 export function createInitialState(): AppState {
+  const cards = loadCards();
   return {
-    cards: [],
-    activeCardId: null,
+    cards,
+    activeCardId: cards[0]?.key ?? null,
     settings: loadSettings(),
     authSuccessCount: 0,
   };
