@@ -26,16 +26,31 @@ const ITEMS: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/auth', label: '認証', icon: <i className="fa-solid fa-lock text-[17px]" /> },
 ];
 
-export function BottomNav() {
+interface BottomNavProps {
+  onToggleSidebar: () => void;
+}
+
+export function BottomNav({ onToggleSidebar }: BottomNavProps) {
   return (
-    <nav className="m3-nav">
+    <nav
+      className="m3-nav"
+      // 項目以外の余白を押しても、PCではサイドバーが開閉する
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onToggleSidebar();
+      }}
+    >
+      <button type="button" onClick={onToggleSidebar} className="m3-nav-toggle" aria-label="サイドバーを開閉">
+        <i className="fa-solid fa-bars text-[17px]" />
+        <span className="m3-nav-label text-[13px] font-semibold text-m3-onSurface">メニュー</span>
+      </button>
+
       {ITEMS.map((item) => (
         <NavLink key={item.to} to={item.to} className="m3-nav-item">
           {({ isActive }) => (
             <>
               <div className={`m3-nav-pill ${isActive ? 'active' : ''}`}>{item.icon}</div>
               <span
-                className={`text-[12px] ${
+                className={`m3-nav-label text-[12px] ${
                   isActive ? 'font-semibold text-m3-onSurface' : 'font-medium text-m3-onSurfaceVariant'
                 }`}
               >

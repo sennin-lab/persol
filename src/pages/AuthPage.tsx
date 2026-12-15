@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CardListItem } from '../components/card/CardListItem';
 import { PinPad } from '../components/pin/PinPad';
+import { SuccessMark } from '../components/common/SuccessMark';
 import { MAX_ATTEMPTS, PIN_LENGTH } from '../constants/app';
 import { useFeedback } from '../hooks/useFeedback';
 import { cardSubtitle } from '../lib/format';
@@ -111,23 +112,10 @@ export function AuthPage() {
     return (
       <div className="my-auto space-y-5 m3-view-enter">
         <div className="p-6 rounded-[28px] bg-m3-surfaceContainerLowest border border-m3-outlineVariant/60 shadow-sm space-y-5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-m3-successContainer text-m3-onSuccessContainer text-[12px] font-semibold">
-              <i className="fa-solid fa-circle-check" />
-              認証完了
-            </span>
-            <svg className="w-11 h-11" viewBox="0 0 52 52">
-              <circle className="m3-verified-circle" cx="26" cy="26" r="23" fill="none" stroke="#146C2E" strokeWidth="3" />
-              <path
-                className="m3-verified-check"
-                fill="none"
-                stroke="#146C2E"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15 27l7 7 15-15"
-              />
-            </svg>
+          <div className="text-center space-y-3 py-2 m3-fade-up">
+            <SuccessMark size={104} />
+            <div className="text-[26px] font-bold text-m3-onSurface">認証完了</div>
+            <div className="text-[13px] text-m3-onSurfaceVariant">本人確認が正常に完了しました</div>
           </div>
 
           <div>
@@ -264,7 +252,7 @@ export function AuthPage() {
         <div className="text-[20px] font-bold text-m3-onSurface tracking-tight">どのカードで認証しますか？</div>
         <div className="text-[12px] text-m3-onSurfaceVariant">認証に使用するカードを選択してください</div>
       </div>
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 stagger">
         {state.cards.map((c) => (
           <CardListItem
             key={c.key}

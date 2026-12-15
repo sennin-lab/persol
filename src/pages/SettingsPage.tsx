@@ -90,7 +90,7 @@ export function SettingsPage() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 stagger">
       <PageHeader title="設定" />
 
       <div className="text-[12px] font-semibold text-m3-onSurfaceVariant px-1">表示・操作</div>

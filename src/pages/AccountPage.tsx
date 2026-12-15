@@ -19,7 +19,7 @@ export function AccountPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 stagger">
       <PageHeader title="アカウント" />
 
       <div className="p-6 rounded-[28px] bg-m3-surfaceContainerLow flex flex-col items-center gap-3 text-center">

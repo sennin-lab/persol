@@ -654,3 +654,105 @@ body {
 }
 .m3-modal-enter { animation: m3ModalEnter 0.32s var(--m3-motion-emphasized) both; }
 .m3-modal-exit { animation: m3ModalExit 0.24s var(--m3-motion-standard) both; }
+
+/* ===== 完了表示のアニメーション ===== */
+@keyframes m3PopIn {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+.m3-pop-in { animation: m3PopIn 0.5s var(--m3-motion-emphasized) both; }
+@keyframes m3FadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.m3-fade-up { animation: m3FadeUp 0.45s var(--m3-motion-emphasized) both; }
+
+/* ===== サイドバーの開閉（PCのみ） ===== */
+.m3-nav-toggle { display: none; }
+@media (min-width: 840px) {
+  .m3-nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    color: #444746;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .m3-nav {
+    width: 72px;
+    overflow: hidden;
+    align-items: center;
+    transition: width 0.3s var(--m3-motion-emphasized);
+    cursor: default;
+  }
+  .m3-nav-item {
+    transition: padding 0.3s var(--m3-motion-emphasized);
+  }
+  .app-shell:not(.sidebar-open) .m3-nav-label { display: none; }
+  .app-shell:not(.sidebar-open) .m3-nav-toggle { width: 48px; padding: 0; justify-content: center; }
+
+  .app-shell.sidebar-open .m3-nav {
+    width: 232px;
+    align-items: stretch;
+    padding: 16px 12px;
+  }
+  .app-shell.sidebar-open .m3-nav-toggle { width: 100%; }
+  .app-shell.sidebar-open .m3-nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 6px 10px;
+  }
+  .m3-nav-label { white-space: nowrap; }
+}
+
+/* ===== アニメーション強化 ===== */
+@keyframes m3PageRight {
+  from { opacity: 0; transform: translateX(36px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes m3PageLeft {
+  from { opacity: 0; transform: translateX(-36px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+/* 進む：右から、戻る：左から滑り込む（少しだけ弾む） */
+.page-from-right { animation: m3PageRight 0.48s cubic-bezier(0.2, 0.9, 0.2, 1.05) both; }
+.page-from-left { animation: m3PageLeft 0.48s cubic-bezier(0.2, 0.9, 0.2, 1.05) both; }
+
+/* リストの項目が一つずつ、下から現れる */
+.stagger > * { animation: m3FadeUp 0.5s var(--m3-motion-emphasized) both; }
+.stagger > *:nth-child(2) { animation-delay: 60ms; }
+.stagger > *:nth-child(3) { animation-delay: 120ms; }
+.stagger > *:nth-child(4) { animation-delay: 180ms; }
+.stagger > *:nth-child(5) { animation-delay: 240ms; }
+.stagger > *:nth-child(6) { animation-delay: 300ms; }
+.stagger > *:nth-child(n+7) { animation-delay: 360ms; }
+
+/* PIN：入力された桁が、弾むように現れる */
+.m3-pin-dot { transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* ボタン：押した瞬間にわずかに沈む */
+.m3-ripple-host:active { transform: scale(0.955); }
+
+/* カードの裏返し：少しだけ行き過ぎて止まる */
+.id1-flipper { transition: transform 0.8s cubic-bezier(0.3, 1.1, 0.4, 1); }
+
+/* ナビ：選ばれた項目がポンと弾む */
+@keyframes m3PillPop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.m3-nav-pill.active { animation: m3PillPop 0.5s var(--m3-motion-emphasized); }
+
+/* 通知：下から弾んで現れる */
+@keyframes m3SnackSpring {
+  from { opacity: 0; transform: translateY(20px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.snackbar-item { animation: m3SnackSpring 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
