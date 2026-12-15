@@ -24,6 +24,8 @@ export interface Settings {
   gyro: boolean;
   sound: boolean;
   haptic: boolean;
+  hideSwitcher: boolean;
+  beta: boolean;
 }
 
 export type SettingKey = keyof Settings;

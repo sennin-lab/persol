@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS: Settings = {
   gyro: false,
   sound: false,
   haptic: false,
+  hideSwitcher: false,
+  beta: false,
 };
 
 export const SETTINGS_STORAGE_KEY = 'persol.settings';
