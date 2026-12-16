@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   haptic: false,
   hideSwitcher: false,
   beta: false,
+  liquidGlass: false,
 };
 
 export const SETTINGS_STORAGE_KEY = 'persol.settings';

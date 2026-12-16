@@ -1,5 +1,8 @@
+import { useLayoutEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { LiquidBackdrop } from './components/common/LiquidBackdrop';
 import { AppLayout } from './components/layout/AppLayout';
+import { useAppStore } from './store/AppContext';
 import { isOnboarded } from './lib/storage';
 import { AccountPage } from './pages/AccountPage';
 import { AuthPage } from './pages/AuthPage';
@@ -19,25 +22,40 @@ function WelcomeGate() {
   return isOnboarded() ? <Navigate to="/home" replace /> : <WelcomePage />;
 }
 
+/** Liquid Glass の設定を、画面全体（html の lg クラス）と背景に反映する */
+function ThemeSync() {
+  const { state } = useAppStore();
+  const on = state.settings.liquidGlass;
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('lg', on);
+  }, [on]);
+
+  return on ? <LiquidBackdrop /> : null;
+}
+
 export default function App() {
   return (
-    <Routes>
-      <Route path="/welcome" element={<WelcomeGate />} />
+    <>
+      <ThemeSync />
+      <Routes>
+        <Route path="/welcome" element={<WelcomeGate />} />
 
-      <Route element={<RequireOnboarding />}>
-        {/* 専用ページ（ヘッダー・ボトムバーなし） */}
-        <Route path="/oauth" element={<OAuthPage />} />
+        <Route element={<RequireOnboarding />}>
+          {/* 専用ページ（ヘッダー・ボトムバーなし） */}
+          <Route path="/oauth" element={<OAuthPage />} />
 
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/home" element={<HomePage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/auth" element={<AuthPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="*" element={<Navigate to="/home" replace />} />
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomePage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="*" element={<Navigate to="/home" replace />} />
+          </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }

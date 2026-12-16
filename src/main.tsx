@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import './styles/index.css';
+import './styles/liquid-glass.css';
 import App from './App';
 import { StoreProvider } from './store/AppContext';
 

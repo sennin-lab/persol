@@ -44,6 +44,13 @@ const DISPLAY_ITEMS: SettingItem[] = [
     icon: 'fa-solid fa-eye-slash',
     tone: 'bg-m3-surfaceContainerHigh text-m3-onSurfaceVariant',
   },
+  {
+    key: 'liquidGlass',
+    title: 'Liquid Glass デザイン',
+    description: 'ガラス調の質感と、流れる光の背景で表示します',
+    icon: 'fa-solid fa-droplet',
+    tone: 'bg-m3-primaryContainer text-m3-onPrimaryContainer',
+  },
 ];
 
 const BETA_ITEM: SettingItem = {

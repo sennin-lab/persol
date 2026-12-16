@@ -26,6 +26,7 @@ export interface Settings {
   haptic: boolean;
   hideSwitcher: boolean;
   beta: boolean;
+  liquidGlass: boolean;
 }
 
 export type SettingKey = keyof Settings;

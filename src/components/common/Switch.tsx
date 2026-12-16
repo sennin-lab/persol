@@ -88,7 +88,7 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
         setDx(0);
       }}
       onClick={handleClick}
-      className="relative shrink-0 w-[52px] h-[32px] rounded-full border-2 touch-pan-y"
+      className="switch-track relative shrink-0 w-[52px] h-[32px] rounded-full border-2 touch-pan-y"
       style={{
         backgroundColor: trackColor,
         borderColor,
@@ -96,7 +96,7 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
       }}
     >
       <span
-        className="absolute top-[4px] left-[4px] w-5 h-5 rounded-full"
+        className="switch-thumb absolute top-[4px] left-[4px] w-5 h-5 rounded-full"
         style={{
           backgroundColor: thumbColor,
           transform: `translateX(${thumbX}px) scale(${thumbScale})`,

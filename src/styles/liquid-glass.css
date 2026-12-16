@@ -1,0 +1,163 @@
+/* =========================================================
+   Liquid Glass（設定でオンにすると html に .lg が付く）
+   ========================================================= */
+
+/* 背景：透明にして、下の光の背景を見せる */
+.lg,
+.lg body { background: transparent; }
+.lg .app-shell,
+.lg .app-header { background: transparent; }
+
+/* 背景の光の塊（ゆっくり流れる） */
+.lg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(135deg, #eef0f5 0%, #dde2ea 100%);
+}
+.lg-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.8;
+  animation: lgDrift 18s ease-in-out infinite alternate;
+}
+.lg-blob-1 { width: 62vmax; height: 62vmax; left: -14vmax; top: -12vmax; background: #a9cffc; }
+.lg-blob-2 { width: 56vmax; height: 56vmax; right: -16vmax; top: 18vh; background: #f5c3d6; animation-duration: 22s; }
+.lg-blob-3 { width: 52vmax; height: 52vmax; left: 18vw; bottom: -22vmax; background: #ffe2bd; animation-duration: 20s; }
+.lg-blob-4 { width: 46vmax; height: 46vmax; left: -12vw; bottom: 8vh; background: #cfc2f2; animation-duration: 26s; }
+@keyframes lgDrift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(4vmax, 3vmax) scale(1.08); }
+}
+.lg-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ガラスの質感（すりガラスのぼかし＋彩度） */
+.lg [class*="bg-m3-"],
+.lg [class*="bg-white"],
+.lg .m3-nav,
+.lg .brand-menu-popover,
+.lg .sheet-panel,
+.lg .m3-key,
+.lg .m3-pin-slot,
+.lg .snackbar-item {
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+}
+
+/* 面：白い半透明のガラス（上縁に光） */
+.lg .bg-m3-surface,
+.lg .bg-m3-surfaceContainerLowest,
+.lg .bg-m3-surfaceContainerLow,
+.lg .bg-m3-surfaceContainer,
+.lg .bg-m3-surfaceContainerHigh,
+.lg .bg-m3-surfaceContainerHighest,
+.lg [class*="bg-white"] {
+  background-color: rgba(255, 255, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 10px 28px rgba(20, 30, 60, 0.08);
+}
+
+/* 主なボタン：青の光沢 */
+.lg .bg-m3-primary {
+  background-color: rgba(11, 87, 208, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px rgba(11, 87, 208, 0.3);
+}
+/* 補助の面：ミントに近い淡いガラス */
+.lg .bg-m3-primaryContainer,
+.lg .bg-m3-secondaryContainer {
+  background-color: rgba(200, 236, 240, 0.5) !important;
+}
+.lg .bg-m3-errorContainer { background-color: rgba(249, 222, 220, 0.6) !important; }
+.lg .bg-m3-successContainer { background-color: rgba(196, 238, 208, 0.6) !important; }
+
+/* ナビバー：浮いたガラスのカプセル */
+.lg .m3-nav {
+  background: rgba(255, 255, 255, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 36px;
+  margin: 0 12px calc(12px + var(--sb));
+  height: calc(72px + var(--sb));
+  box-shadow: 0 14px 40px rgba(20, 30, 60, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.lg .m3-nav-pill.active {
+  background: rgba(11, 87, 208, 0.16);
+  color: #0b57d0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+@media (min-width: 840px) {
+  .lg .m3-nav {
+    margin: 12px 0 12px 12px;
+    height: calc(100% - 24px);
+    border-radius: 36px;
+  }
+}
+
+/* カード：ガラスの板 */
+.lg .card {
+  border-radius: 26px;
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 18px 40px rgba(20, 30, 60, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.lg .front {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(237, 245, 252, 0.62) 100%);
+}
+
+/* シートとメニュー：大きな角丸のすりガラス */
+.lg .sheet-panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(244, 246, 249, 0.62) 100%);
+  border-radius: 40px 40px 0 0;
+  box-shadow: 0 -10px 40px rgba(20, 30, 60, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.lg .brand-menu-popover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(244, 246, 249, 0.62));
+  border-radius: 26px;
+  box-shadow: 0 14px 36px rgba(20, 30, 60, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* キーパッドとPIN：丸いガラス */
+.lg .m3-key,
+.lg .m3-key-fn {
+  background: rgba(255, 255, 255, 0.42) !important;
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 14px rgba(20, 30, 60, 0.08);
+}
+.lg .m3-pin-slot {
+  background: rgba(255, 255, 255, 0.4);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.lg .m3-pin-slot.filled {
+  background: rgba(11, 87, 208, 0.16);
+  border-color: rgba(11, 87, 208, 0.5);
+}
+
+/* 通知 */
+.lg .snackbar-item {
+  background: rgba(40, 44, 52, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* トグル：白いトラックとガラスのつまみ */
+.lg .switch-track {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.14), inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+.lg .switch-thumb {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+}
+
+/* 背景の光に合わせて、文字の縁を少し締める */
+.lg .m3-nav-label,
+.lg .m3-nav-toggle-label {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
