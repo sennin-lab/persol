@@ -1,19 +1,19 @@
+import { useMemo } from 'react';
+import { buildFaceDoc } from '../lib/template';
 import type { TemplateDesign } from '../lib/types';
 
-/** テンプレートのデザインを、カードの見た目で表示する（編集中のプレビュー用） */
-export function CardPreview({ design }: { design: TemplateDesign }) {
+/** テンプレートを、カードの表面・裏面として表示する（編集中のプレビュー） */
+export function CardPreview({ design, values }: { design: TemplateDesign; values?: Record<string, string> }) {
+  const key = JSON.stringify(values ?? {});
+  const front = useMemo(() => buildFaceDoc(design, 'front', values), [design, key]);
+  const back = useMemo(() => buildFaceDoc(design, 'back', values), [design, key]);
   return (
-    <div className="card-preview" style={{ background: design.bgColor, color: design.textColor }}>
-      <div className="card-preview__head">
-        <span style={{ color: design.accentColor }}>{design.company || '発行元'}</span>
-        {design.logoUrl && <img src={design.logoUrl} alt="" />}
+    <div className="preview-faces">
+      <div className="card-frame-box">
+        <iframe title="表面プレビュー" sandbox="" srcDoc={front} />
       </div>
-      <h3>{design.title || 'タイトル'}</h3>
-      <p className="card-preview__overview">{design.overview || '概要'}</p>
-      <pre className="card-preview__rules">{design.rules}</pre>
-      <div className="card-preview__foot">
-        <span>{design.contact}</span>
-        <span>{design.issueDate}</span>
+      <div className="card-frame-box">
+        <iframe title="裏面プレビュー" sandbox="" srcDoc={back} />
       </div>
     </div>
   );

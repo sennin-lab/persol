@@ -3,18 +3,21 @@ import { CardPreview } from '../components/CardPreview';
 import { api, errorMessage } from '../lib/api';
 import { EMPTY_DESIGN, type Template, type TemplateDesign } from '../lib/types';
 
-const FIELDS: { key: keyof TemplateDesign; label: string; kind?: 'textarea' | 'color' }[] = [
+const TEXT_FIELDS: { key: Exclude<keyof TemplateDesign, 'html'>; label: string; multiline?: boolean }[] = [
   { key: 'title', label: 'タイトル' },
   { key: 'company', label: '発行元' },
-  { key: 'overview', label: '概要', kind: 'textarea' },
-  { key: 'rules', label: '注意事項', kind: 'textarea' },
+  { key: 'overview', label: '概要', multiline: true },
+  { key: 'rules', label: '注意事項', multiline: true },
   { key: 'contact', label: '連絡先' },
   { key: 'issuerInfo', label: '発行者情報' },
-  { key: 'issueDate', label: '発行日表示' },
-  { key: 'logoUrl', label: 'ロゴ画像URL' },
-  { key: 'bgColor', label: '背景色', kind: 'color' },
-  { key: 'textColor', label: '文字色', kind: 'color' },
-  { key: 'accentColor', label: 'アクセント色', kind: 'color' },
+];
+
+const PLACEHOLDERS = [
+  ['{{id}}', '認証番号'],
+  ['{{qr}}', 'QRコード（SVG）'],
+  ['{{exp}}', '有効期限'],
+  ['{{issueDate}}', '発行日'],
+  ['{{title}} {{company}} {{overview}} {{rules}} {{contact}} {{issuerInfo}}', '下のテキスト項目'],
 ];
 
 interface Draft {
@@ -60,6 +63,10 @@ export function TemplatesPage() {
       setError('テンプレート名を入力してください');
       return;
     }
+    if (!draft.design.html.trim()) {
+      setError('HTMLを入力してください');
+      return;
+    }
     try {
       if (draft.id) {
         await api('PUT', `/api/admin/templates/${draft.id}`, { name: draft.name, design: draft.design });
@@ -78,7 +85,7 @@ export function TemplatesPage() {
     <div className="split">
       <section className="panel">
         <div className="row between">
-          <h2>テンプレート</h2>
+          <h2>デザイン（テンプレート）</h2>
           <button className="ghost" onClick={() => setDraft(newDraft())}>
             + 新規
           </button>
@@ -96,25 +103,50 @@ export function TemplatesPage() {
       </section>
 
       <section className="panel">
-        <h2>{draft.id ? 'テンプレートを編集' : '新規テンプレート'}</h2>
+        <h2>{draft.id ? 'デザインを編集' : '新規デザイン'}</h2>
         <div className="form-grid" style={{ marginTop: 12 }}>
           <label className="span2">
             テンプレート名（管理用）
             <input value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
           </label>
-          {FIELDS.map((f) => (
-            <label key={f.key} className={f.kind === 'textarea' ? 'span2' : ''}>
+
+          <label className="span2">
+            HTML（カードの見た目）
+            <textarea
+              rows={14}
+              spellCheck={false}
+              className="code"
+              value={draft.design.html}
+              onChange={(e) => setField('html', e.target.value)}
+            />
+          </label>
+
+          {TEXT_FIELDS.map((f) => (
+            <label key={f.key} className={f.multiline ? 'span2' : ''}>
               {f.label}
-              {f.kind === 'textarea' ? (
+              {f.multiline ? (
                 <textarea rows={3} value={draft.design[f.key]} onChange={(e) => setField(f.key, e.target.value)} />
-              ) : f.kind === 'color' ? (
-                <input type="color" value={draft.design[f.key]} onChange={(e) => setField(f.key, e.target.value)} />
               ) : (
                 <input value={draft.design[f.key]} onChange={(e) => setField(f.key, e.target.value)} />
               )}
             </label>
           ))}
         </div>
+
+        <div className="panel-note">
+          <strong>使える差し込み項目</strong>
+          <ul>
+            {PLACEHOLDERS.map(([code, desc]) => (
+              <li key={code}>
+                <code>{code}</code> … {desc}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            表面と裏面は <code>data-face="front"</code> / <code>data-face="back"</code> の要素で分けます。スクリプトは動きません（安全のため）。
+          </p>
+        </div>
+
         <div className="row">
           <button onClick={save}>保存</button>
           {saved && <span className="ok">保存しました</span>}

@@ -26,6 +26,15 @@ export function CardsPage() {
     void load();
   }, []);
 
+  const unlock = async (id: string) => {
+    try {
+      await api('POST', `/api/admin/cards/${id}/unlock`);
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
   const setStatus = async (id: string, status: AdminCard['status']) => {
     if (status === 'revoked' && !window.confirm('このカードを失効させますか？')) return;
     try {
@@ -58,9 +67,16 @@ export function CardsPage() {
               <td>{fmtDate(c.expiresAt)}</td>
               <td>
                 <span className={`badge badge--${c.status === 'active' ? 'ok' : 'off'}`}>{STATUS_LABEL[c.status]}</span>
+                {c.userPaused === 1 && <span className="badge">ユーザーが一時停止</span>}
+                {c.lockedUntil && c.lockedUntil * 1000 > Date.now() && <span className="badge badge--off">PINロック中</span>}
               </td>
               <td>
                 <div className="row">
+                  {(c.failedAttempts > 0 || (c.lockedUntil && c.lockedUntil * 1000 > Date.now())) && (
+                    <button className="ghost" onClick={() => unlock(c.id)}>
+                      ロック解除
+                    </button>
+                  )}
                   {c.status === 'active' && (
                     <button className="ghost" onClick={() => setStatus(c.id, 'suspended')}>
                       一時停止

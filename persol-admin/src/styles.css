@@ -96,3 +96,11 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
 
 .login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .login__form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ---- HTML テンプレート（テンプレート編集・プレビュー） ---- */
+textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+.panel-note { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
+.panel-note ul { margin: 6px 0; padding-left: 18px; }
+.preview-faces { display: flex; flex-wrap: wrap; gap: 12px; }
+.card-frame-box { width: 91mm; height: 55mm; max-width: 100%; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+.card-frame-box iframe { width: 100%; height: 100%; border: 0; display: block; }

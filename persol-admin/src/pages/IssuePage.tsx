@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { CardPreview } from '../components/CardPreview';
 import { api, errorMessage } from '../lib/api';
 import { dateToEpoch } from '../lib/time';
 import type { AdminUser, Template } from '../lib/types';
@@ -50,7 +51,9 @@ export function IssuePage() {
     }
   };
 
-  const tpl = templates.find((t) => t.id === templateId);
+  // 表示するテンプレートは、発行したカードのもの（選び直しても表示は変わらない）
+  const tpl = templates.find((t) => t.id === (result?.card.templateId ?? templateId));
+  // 発行直後の表示は、選んだテンプレートで描く（発行したカードのQR・番号を入れる）
 
   return (
     <div className="split">
@@ -97,9 +100,16 @@ export function IssuePage() {
             <p className="muted">
               {result.card.userId} / {tpl?.name ?? result.card.templateId}
             </p>
-            <div className="qr-box">
-              <QRCodeSVG value={result.qr} size={220} includeMargin level="M" />
-            </div>
+            {tpl ? (
+              <CardPreview
+                design={tpl.design}
+                values={{ id: result.card.id, qr: result.qr, exp: result.card.expiresAt ? new Date(result.card.expiresAt * 1000).toLocaleDateString('ja-JP') : '指定なし', issueDate: new Date(result.card.issuedAt * 1000).toLocaleDateString('ja-JP') }}
+              />
+            ) : (
+              <div className="qr-box">
+                <QRCodeSVG value={result.qr} size={220} includeMargin level="M" />
+              </div>
+            )}
             <p className="small muted">カードID: {result.card.id}</p>
           </>
         ) : (
