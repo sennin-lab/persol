@@ -1,43 +1,34 @@
-# Persol (TypeScript + React)
+# persol フロントエンド（2アプリ）
 
-アクセス許可証（デジタルカード）の登録・本人認証を行うWebアプリです。
+| アプリ | 対象 | 認証 | 主な機能 |
+|---|---|---|---|
+| `persol-admin` | 管理者 | 管理者ID＋パスワード（sessionStorage） | 認証キー発行・デザイン作成/編集・ユーザー停止・カード発行（QR表示）・発行済みカードの一時停止/失効・QR検証 |
+| `persol-user` | ユーザー | ユーザーID＋パスワード＋認証キー（登録時）（localStorage） | 新規登録・ログイン・発行されたカードの表示（QR付き） |
 
-## 起動
+両アプリとも API は Apps Script（`VITE_PERSOL_PROXY_URL`）経由で呼びます。秘密鍵はフロントに含めません。
+
+## セットアップ
 
 ```bash
+cd persol-admin   # または persol-user
+cp .env.example .env.local   # VITE_PERSOL_PROXY_URL に Apps Script の /exec URL を設定
 npm install
-npm run dev      # 開発サーバー
-npm run build    # 型チェック＋ビルド（dist/ に出力）
-npm run preview  # ビルド結果の確認
+npm run dev       # 開発サーバー
+npm run build     # 型チェック + ビルド（dist/）
 ```
 
-## ディレクトリ構成
+## デプロイ（Render）
 
-```
-src/
-├─ main.tsx              エントリ（Store / Router の登録）
-├─ App.tsx               ルーティング
-├─ pages/                画面単位（Home / Register / Auth / Settings / Account）
-├─ components/
-│  ├─ layout/            AppLayout / AppHeader / BrandMenu / BottomNav
-│  ├─ common/            Snackbar / Switch / PageHeader
-│  ├─ card/              AccessCard / CardQR / CardListItem / CardPickerSheet
-│  ├─ pin/               PinPad（PIN入力の表示とキーパッド）
-│  └─ register/          ScanStep / PinSetupStep / PresetQrList
-├─ store/                reducer と Context（状態管理）
-├─ middleware/           dispatch の横取り処理（効果音・振動・設定保存・ログ）
-├─ hooks/                useCardTilt / useQrScanner / useGyroSync など
-├─ lib/                  純粋なロジックと外部APIの薄いラッパー
-├─ types/                型定義
-├─ constants/            定数（PIN桁数・カード寸法・初期設定など）
-└─ styles/index.css      Tailwind と M3 風の独自スタイル
-```
+Render の「Static Site」として、それぞれを別サービスで作成します。
 
-## 状態管理とミドルウェア
+- Build Command: `npm install && npm run build`
+- Publish Directory: `dist`
+- Environment: `VITE_PERSOL_PROXY_URL` を設定
+- 単一ページアプリのため、Redirects/Rewrites に `/*` → `/index.html`（Rewrite）を追加してください
 
-`dispatch` は `src/middleware/` の関数を順に通ってから reducer に届きます。
-- `feedbackMiddleware`：`feedback/play` を効果音・振動に変換（reducer には渡さない）
-- `persistMiddleware`：設定変更を localStorage に保存
-- `loggerMiddleware`：開発時のみ action をコンソール出力
+## 注意
 
-新しい副作用はミドルウェアを1つ追加し、`middleware/index.ts` に登録してください。
+- `persol-admin` の認証トークンは sessionStorage に保存されます（タブを閉じるとログアウト）。
+- `persol-user` のトークンは localStorage に保存されます（端末に残る）。共有端末では注意してください。
+- 401 が返ったときは自動でトークンを消し、再ログインが必要になります。
+- 既存の persol（PIN 付き・端末内カード）のUIは、このアカウント方式とは別物です。既存の見た目（Liquid Glass 等）を移植する場合は次の段階で対応します。
