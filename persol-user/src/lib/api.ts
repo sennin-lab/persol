@@ -114,6 +114,15 @@ const MESSAGES: Record<string, string> = {
   network_error: '通信に失敗しました。接続を確認してください',
   internal_error: 'サーバーでエラーが発生しました',
   proxy_not_configured: 'プロキシの設定が未完了です（VITE_PERSOL_PROXY_URL）',
+  card_mismatch: 'このカードへの送信は許可されていません',
+  rate_limited: '短時間に送信が多すぎます。しばらく待ってから、もう一度お試しください',
+  insufficient_scope: 'この連携アプリには、その操作の権限がありません',
+  invalid_title: '件名は1〜60文字で入力してください',
+  invalid_body: '本文が長すぎます（テキストは1000文字、HTMLは20000文字まで）',
+  invalid_code: '認証コードは英数字4〜10文字で入力してください',
+  invalid_expires_in: '有効時間は60〜900秒の範囲で指定してください',
+  invalid_kind: 'メッセージの種類が正しくありません',
+  invalid_format: 'メッセージの形式が正しくありません',
 };
 
 export function errorMessage(e: unknown): string {

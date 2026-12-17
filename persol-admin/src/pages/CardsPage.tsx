@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClaimShare } from './IssuePage';
+import { SendMessagePanel } from '../components/SendMessagePanel';
 import { api, errorMessage } from '../lib/api';
 import { fmtDate } from '../lib/time';
 import type { AdminCard } from '../lib/types';
@@ -15,6 +16,8 @@ export function CardsPage() {
   const [error, setError] = useState<string | null>(null);
   // 登録コードを作り直した直後の表示
   const [reissued, setReissued] = useState<{ cardId: string; code: string; expiresAt: number } | null>(null);
+  // メッセージを送るカード（開いている間は表の上にフォームを出す）
+  const [messageTarget, setMessageTarget] = useState<AdminCard | null>(null);
 
   const load = async () => {
     try {
@@ -62,6 +65,11 @@ export function CardsPage() {
     <section className="panel">
       <h2>発行済みカード</h2>
       {error && <p className="error">{error}</p>}
+      {messageTarget && (
+        <div style={{ marginTop: 12 }}>
+          <SendMessagePanel key={messageTarget.id} card={messageTarget} onClose={() => setMessageTarget(null)} />
+        </div>
+      )}
       {reissued && (
         <div style={{ marginTop: 12 }}>
           <p className="small muted">{reissued.cardId} の新しい登録コードです。</p>
@@ -92,6 +100,9 @@ export function CardsPage() {
               </td>
               <td>
                 <div className="row">
+                  <button className="ghost" onClick={() => setMessageTarget(c)}>
+                    メッセージ
+                  </button>
                   {(c.failedAttempts > 0 || (c.lockedUntil && c.lockedUntil * 1000 > Date.now())) && (
                     <button className="ghost" onClick={() => unlock(c.id)}>
                       ロック解除

@@ -55,7 +55,8 @@ export interface UserProfile {
 
 export interface Consent {
   id: string;
-  cardId: string;
+  /** NULL のときは「利用者のすべてのカード」（card:message の受け取り） */
+  cardId: string | null;
   appName: string;
   developer: string | null;
   scope: string;
@@ -69,12 +70,17 @@ export interface PassCode {
   periodSeconds: number;
 }
 
-/** 受信箱のメッセージ（外部アプリからカード宛てに届いたもの） */
+/** 受信箱のメッセージ（連携アプリ・管理者からカード宛てに届いたもの） */
 export interface Message {
   id: string;
   cardId: string;
-  appName: string;
+  /** 送り手の種類：連携アプリ（app）／管理者（admin） */
+  senderType: 'app' | 'admin';
+  /** 送り手の表示名（送信時点の値） */
+  senderName: string;
   kind: 'text' | 'auth_code';
+  /** 本文の形式。html は無害化済み（表示は sandbox 付きの iframe で行う） */
+  format: 'text' | 'html';
   title: string;
   body: string;
   /** 認証コード（kind が auth_code で、有効期限内のときだけ入る） */

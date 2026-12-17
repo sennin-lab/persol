@@ -12,7 +12,7 @@ const SCOPE_NAME: Record<string, string> = {
   'card:read': 'カード情報',
   'card:auth': '本人確認',
   'card:pass': '認証許可証',
-  'card:message': 'メッセージ',
+  'card:message': 'メッセージ受け取り',
 };
 
 /** 外部連携（許可したアプリ）の一覧と取り消し */
@@ -67,7 +67,8 @@ export function ExternalLinks() {
               <div className="truncate text-[14px] font-semibold">{c.appName}</div>
               <div className="truncate text-[11px] text-m3-onSurfaceVariant">
                 {c.developer ? `開発者：${c.developer} · ` : ''}
-                {SCOPE_NAME[c.scope] ?? c.scope} · 許可日 {fmtDate(c.createdAt)}
+                {SCOPE_NAME[c.scope] ?? c.scope}
+                {c.cardId === null ? '（すべてのカード宛て）' : ''} · 許可日 {fmtDate(c.createdAt)}
               </div>
             </div>
             <button
@@ -91,7 +92,9 @@ export function ExternalLinks() {
         onConfirm={() => void revoke()}
         onCancel={() => setTarget(null)}
       >
-        「{target?.appName}」はカードの情報を読めなくなります。
+        {target?.scope === 'card:message'
+          ? `「${target.appName}」からのメッセージを受け取れなくなります。`
+          : `「${target?.appName}」はカードの情報を読めなくなります。`}
       </ConfirmDialog>
     </>
   );

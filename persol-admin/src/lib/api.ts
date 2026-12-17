@@ -62,6 +62,15 @@ export const ERROR_MESSAGES: Record<string, string> = {
   network_error: '通信に失敗しました。接続を確認してください',
   internal_error: 'サーバーでエラーが発生しました',
   proxy_not_configured: 'プロキシの設定が未完了です',
+  invalid_redirect_uri: '戻り先の形式が正しくありません（https:// で始まるURLを、1行に1つ入力してください。localhost の http は可）',
+  card_not_found: '送信先のカードが見つかりません',
+  rate_limited: '短時間に送信が多すぎます。しばらく待ってから、もう一度お試しください',
+  invalid_title: '件名は1〜60文字で入力してください',
+  invalid_body: '本文が長すぎます（テキストは1000文字、HTMLは20000文字まで）',
+  invalid_code: '認証コードは英数字4〜10文字で入力してください',
+  invalid_expires_in: '有効時間は60〜900秒の範囲で指定してください',
+  invalid_kind: 'メッセージの種類が正しくありません',
+  invalid_format: 'メッセージの形式が正しくありません',
 };
 
 export function errorMessage(e: unknown): string {

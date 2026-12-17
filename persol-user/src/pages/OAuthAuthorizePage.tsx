@@ -16,11 +16,17 @@ interface RequestCard {
 interface RequestInfo {
   client: { name: string; developer: string | null };
   scope: string;
+  /** false のときはカードを選ばない（card:message：利用者のすべてのカード宛ての受け取り） */
+  needsCard?: boolean;
+  /** true のときは同意の前に PIN を入力する */
+  requiresPin?: boolean;
   cards: RequestCard[];
 }
 
-/** PIN での本人確認が必要な種類（同意の前に PIN を入力する） */
+/** PIN での本人確認が必要な種類（サーバーの requiresPin が無い時の予備） */
 const PIN_SCOPES = ['card:auth', 'card:pass'];
+/** カードを選ぶ種類の予備判定（サーバーの needsCard が無い時）。card:message だけはカードを選ばない */
+const needsCardFor = (scope: string) => scope !== 'card:message';
 
 /** 連携の種類ごとの説明（同意画面に表示する） */
 const SCOPE_TEXT: Record<string, { question: string; share: string; button: string }> = {
@@ -31,10 +37,10 @@ const SCOPE_TEXT: Record<string, { question: string; share: string; button: stri
     button: 'PINで本人確認して許可',
   },
   'card:message': {
-    question: 'このカード宛てにメッセージを送ることを許可しますか?',
+    question: 'このアプリから、あなたのカード宛てにメッセージを受け取ることを許可しますか?',
     share:
-      '連携アプリが、このカードにメッセージ（認証コードなど）を送れるようにします。届いたメッセージは「認証」画面の受信メッセージで確認できます。',
-    button: '許可する',
+      'カードは選びません。連携アプリは、あなたのウォレットにあるカード宛てに、メッセージ（認証コードなど）を送れるようになります。届いたメッセージは「認証」画面の受信メッセージで確認できます。許可は「設定 → 外部連携」からいつでも取り消せます。',
+    button: '受け取りを許可する',
   },
   'card:read': {
     question: 'persolのカードの情報を共有することを許可しますか?',
@@ -50,8 +56,8 @@ const SCOPE_TEXT: Record<string, { question: string; share: string; button: stri
 };
 
 /** 選んだカードで、この連携を使えるか（本人認証はPIN設定済みで一時停止していないこと） */
-const usable = (c: RequestCard, scope: string) =>
-  c.status === 'active' && !c.expired && (!PIN_SCOPES.includes(scope) || (c.hasPin && !c.paused));
+const usable = (c: RequestCard, requiresPin: boolean) =>
+  c.status === 'active' && !c.expired && (!requiresPin || (c.hasPin && !c.paused));
 
 /** 外部アプリからの同意画面（認可コードを発行して、戻り先へ返す） */
 export function OAuthAuthorizePage() {
@@ -79,7 +85,8 @@ export function OAuthAuthorizePage() {
     api<RequestInfo>('POST', '/api/oauth/request', req)
       .then((r) => {
         setInfo(r);
-        setSelected(r.cards.find((c) => usable(c, r.scope))?.id ?? null);
+        const pin = r.requiresPin ?? PIN_SCOPES.includes(r.scope);
+        setSelected(r.cards.find((c) => usable(c, pin))?.id ?? null);
       })
       .catch((e) => setError(errorMessage(e)));
     // 初回だけ確認する
@@ -91,9 +98,10 @@ export function OAuthAuthorizePage() {
     setBusy(true);
     setError(null);
     try {
+      // カードを選ばない種類（card:message）は cardId を送らない
       const r = await api<{ redirect: string }>('POST', '/api/oauth/authorize', {
         ...req,
-        cardId: selected ?? undefined,
+        cardId: needsCard ? (selected ?? undefined) : undefined,
         approve,
         authToken,
       });
@@ -131,7 +139,7 @@ export function OAuthAuthorizePage() {
 
   const decide = (approve: boolean) => {
     if (!approve) return void submit(false);
-    if (info && PIN_SCOPES.includes(info.scope)) {
+    if (info && requiresPin) {
       setPin('');
       setPinError(null);
       setPinStep(true);
@@ -168,6 +176,8 @@ export function OAuthAuthorizePage() {
 
   const text = SCOPE_TEXT[info.scope] ?? SCOPE_TEXT['card:read'];
   const chosen = info.cards.find((c) => c.id === selected);
+  const needsCard = info.needsCard ?? needsCardFor(info.scope);
+  const requiresPin = info.requiresPin ?? PIN_SCOPES.includes(info.scope);
 
   // 本人認証：PIN の入力画面
   if (pinStep) {
@@ -223,18 +233,19 @@ export function OAuthAuthorizePage() {
             <div className="rounded-[24px] bg-m3-surfaceContainerLow p-4 text-[13px] leading-relaxed">{text.share}</div>
           </section>
 
+          {needsCard ? (
           <section className="space-y-3">
             <div className="px-1 text-[13px] font-bold text-m3-onSurfaceVariant">使うカード</div>
             <div className="space-y-2.5">
               {info.cards.length === 0 && (
                 <div className="text-[13px] text-m3-onSurfaceVariant">
-                  {PIN_SCOPES.includes(info.scope)
+                  {requiresPin
                     ? '本人確認に使えるカードがありません（PINの設定と有効なカードが必要です）'
                     : '共有できるカードがありません'}
                 </div>
               )}
               {info.cards.map((c) => {
-                const ok = usable(c, info.scope);
+                const ok = usable(c, requiresPin);
                 const isSelected = selected === c.id;
                 const reason = c.expired
                   ? '期限切れ'
@@ -269,6 +280,18 @@ export function OAuthAuthorizePage() {
               })}
             </div>
           </section>
+          ) : (
+          <section className="space-y-3">
+            <div className="px-1 text-[13px] font-bold text-m3-onSurfaceVariant">対象</div>
+            <div className="flex items-center gap-3 rounded-[24px] bg-m3-surfaceContainerLow p-4">
+              <i className="fa-solid fa-inbox text-m3-primary" aria-hidden="true" />
+              <div className="text-[13px] leading-relaxed">
+                <div className="font-semibold">あなたのすべてのカード宛て</div>
+                <div className="text-m3-onSurfaceVariant">カードを選ぶ必要はありません。</div>
+              </div>
+            </div>
+          </section>
+          )}
 
           <p className="text-[12px] leading-relaxed text-m3-onSurfaceVariant">
             許可した連携は、設定の「外部連携」からいつでも取り消せます。
@@ -292,7 +315,7 @@ export function OAuthAuthorizePage() {
           </button>
           <button
             type="button"
-            disabled={busy || !selected}
+            disabled={busy || (needsCard && !selected)}
             onClick={() => decide(true)}
             className="m3-ripple-host rounded-full bg-m3-primary py-3.5 text-[13px] font-semibold text-m3-onPrimary shadow-md hover:brightness-105 disabled:opacity-50"
           >
