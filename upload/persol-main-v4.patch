@@ -1,0 +1,1936 @@
+diff -ruN app/persol-main/README.md pkg/persol-main/README.md
+--- app/persol-main/README.md	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/README.md	2026-12-17 05:08:42.834101944 +0000
+@@ -1,5 +1,24 @@
+ 
++### カードの登録（登録コード）
++
++カードの登録は QR 読み取りではなく、**登録コード**で行います（v3）。
++
++- 管理画面でカードを発行すると、登録コード（`CLM-XXXX-XXXX-XXXX-XXXX`）と登録URLが表示されます。メールや外部アプリで利用者へ送ってください（「メールで送る」ボタンあり）。
++- 利用者は、登録画面にコードを入力するか、届いた登録URLを開くと、自動で登録されます。
++- 登録URLを作るため、管理画面の `.env` に `VITE_USER_APP_URL`（この利用者画面の URL）を設定してください。
++
+ ### 外部連携（OAuth 2.0）のデモ
+ 
+ `persol-user` の「設定 → ベータ版機能を許可 → 外部連携を体験」は、管理画面（連携アプリ）で登録したアプリで動きます。
+ ビルド時に `VITE_OAUTH_DEMO_CLIENT_ID`（登録した client_id）と、戻り先 `https://<ユーザー画面のURL>/oauth/callback` を設定してください。
++
++連携の種類は2つです。
++- `card:read`：カード情報を読み取る
++- `card:auth`：カードの PIN で本人確認し、その結果を連携アプリに渡す（同意の前に PIN 入力が必要）
++
++### 依存関係の掃除（v3）
++
++QR 読み取りを外したため、不要になった `@zxing/library` は次のコマンドで外せます（`package.json` と `package-lock.json` が同時に更新されます）。
++```bash
++cd persol-user && npm uninstall @zxing/library
++```
+diff -ruN app/persol-main/persol-admin/.env.example pkg/persol-main/persol-admin/.env.example
+--- app/persol-main/persol-admin/.env.example	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-admin/.env.example	2026-12-17 05:08:42.831036135 +0000
+@@ -1,2 +1,4 @@
+ # Apps Script の /exec URL（公開情報。秘密鍵は入れない）
+ VITE_PERSOL_PROXY_URL=https://script.google.com/macros/s/XXXXXXXX/exec
++# 利用者画面の URL（登録URLを作るのに使う。末尾の / は不要）
++VITE_USER_APP_URL=https://persol-user.example.com
+diff -ruN app/persol-main/persol-admin/src/lib/types.ts pkg/persol-main/persol-admin/src/lib/types.ts
+--- app/persol-main/persol-admin/src/lib/types.ts	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-admin/src/lib/types.ts	2026-12-17 05:08:42.830288623 +0000
+@@ -72,4 +72,7 @@
+   failedAttempts: number;
+   lockedUntil: number | null;
+   userPaused: number;
++  /** 1 なら利用者のウォレットに入っていない（登録コードでの登録待ち、または削除済み） */
++  userHidden?: number;
++  claimExpiresAt?: number | null;
+ }
+diff -ruN app/persol-main/persol-admin/src/pages/CardsPage.tsx pkg/persol-main/persol-admin/src/pages/CardsPage.tsx
+--- app/persol-main/persol-admin/src/pages/CardsPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-admin/src/pages/CardsPage.tsx	2026-12-17 05:08:42.830307480 +0000
+@@ -1,4 +1,5 @@
+ import { useEffect, useState } from 'react';
++import { ClaimShare } from './IssuePage';
+ import { api, errorMessage } from '../lib/api';
+ import { fmtDate } from '../lib/time';
+ import type { AdminCard } from '../lib/types';
+@@ -12,6 +13,8 @@
+ export function CardsPage() {
+   const [cards, setCards] = useState<AdminCard[]>([]);
+   const [error, setError] = useState<string | null>(null);
++  // 登録コードを作り直した直後の表示
++  const [reissued, setReissued] = useState<{ cardId: string; code: string; expiresAt: number } | null>(null);
+ 
+   const load = async () => {
+     try {
+@@ -35,6 +38,16 @@
+     }
+   };
+ 
++  const reissue = async (id: string) => {
++    if (!window.confirm('登録コードを作り直しますか？ 古いコードはすぐ使えなくなります。')) return;
++    try {
++      const r = await api<{ claim: { code: string; expiresAt: number } }>('POST', `/api/admin/cards/${id}/claim-code`, { claimDays: 7 });
++      setReissued({ cardId: id, code: r.claim.code, expiresAt: r.claim.expiresAt });
++    } catch (e) {
++      setError(errorMessage(e));
++    }
++  };
++
+   const setStatus = async (id: string, status: AdminCard['status']) => {
+     if (status === 'revoked' && !window.confirm('このカードを失効させますか？')) return;
+     try {
+@@ -49,6 +62,12 @@
+     <section className="panel">
+       <h2>発行済みカード</h2>
+       {error && <p className="error">{error}</p>}
++      {reissued && (
++        <div style={{ marginTop: 12 }}>
++          <p className="small muted">{reissued.cardId} の新しい登録コードです。</p>
++          <ClaimShare code={reissued.code} expiresAt={reissued.expiresAt} />
++        </div>
++      )}
+       <table style={{ marginTop: 12 }}>
+         <thead>
+           <tr>
+@@ -69,6 +88,7 @@
+                 <span className={`badge badge--${c.status === 'active' ? 'ok' : 'off'}`}>{STATUS_LABEL[c.status]}</span>
+                 {c.userPaused === 1 && <span className="badge">ユーザーが一時停止</span>}
+                 {c.lockedUntil && c.lockedUntil * 1000 > Date.now() && <span className="badge badge--off">PINロック中</span>}
++                {c.userHidden === 1 && <span className="badge">ウォレット未登録</span>}
+               </td>
+               <td>
+                 <div className="row">
+@@ -77,6 +97,11 @@
+                       ロック解除
+                     </button>
+                   )}
++                  {c.userHidden === 1 && (
++                    <button className="ghost" onClick={() => reissue(c.id)}>
++                      登録コードを再発行
++                    </button>
++                  )}
+                   {c.status === 'active' && (
+                     <button className="ghost" onClick={() => setStatus(c.id, 'suspended')}>
+                       一時停止
+diff -ruN app/persol-main/persol-admin/src/pages/IssuePage.tsx pkg/persol-main/persol-admin/src/pages/IssuePage.tsx
+--- app/persol-main/persol-admin/src/pages/IssuePage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-admin/src/pages/IssuePage.tsx	2026-12-17 05:08:42.830356520 +0000
+@@ -2,12 +2,86 @@
+ import { QRCodeSVG } from 'qrcode.react';
+ import { CardPreview } from '../components/CardPreview';
+ import { api, errorMessage } from '../lib/api';
+-import { dateToEpoch } from '../lib/time';
++import { dateToEpoch, fmtDate } from '../lib/time';
+ import type { AdminUser, Template } from '../lib/types';
+ 
+ interface IssueResult {
+   card: { id: string; userId: string; templateId: string; status: string; issuedAt: number; expiresAt: number | null };
+   qr: string;
++  claim: { code: string; expiresAt: number };
++}
++
++/** 利用者の画面の場所（.env の VITE_USER_APP_URL）。未設定なら登録URLは作らず、コードだけ表示する */
++export const USER_APP_URL = ((import.meta.env.VITE_USER_APP_URL as string | undefined) ?? '').replace(/\/$/, '');
++
++/** 登録URL：開くと、登録画面にコードが入って自動で登録される */
++export const claimUrlOf = (code: string): string => `${USER_APP_URL}/register?code=${encodeURIComponent(code)}`;
++
++/** 利用者へ送る案内文（メールに貼り付けられる形） */
++export function claimMessage(code: string, expiresAt: number): string {
++  const lines = ['persol のカードを登録してください。', ''];
++  if (USER_APP_URL) {
++    lines.push('【登録URL】スマートフォンでこのURLを開くと、自動で登録されます', claimUrlOf(code), '');
++  }
++  lines.push(
++    '【登録コード】登録画面に入力しても登録できます',
++    code,
++    '',
++    `有効期限：${fmtDate(expiresAt)}`,
++  );
++  return lines.join('\n');
++}
++
++/** 登録コードを外部アプリ（メールなど）へ渡すためのボタン群 */
++export function ClaimShare({ code, expiresAt }: { code: string; expiresAt: number }) {
++  const [copied, setCopied] = useState<string | null>(null);
++  const message = claimMessage(code, expiresAt);
++  const subject = 'persol カードの登録';
++  const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
++
++  const copy = async (label: string, text: string) => {
++    try {
++      await navigator.clipboard.writeText(text);
++      setCopied(label);
++    } catch {
++      setCopied('コピーできませんでした');
++    }
++    window.setTimeout(() => setCopied(null), 1600);
++  };
++
++  return (
++    <div className="issued-key" style={{ textAlign: 'left', width: '100%' }}>
++      <strong>登録コード（利用者に渡してください）</strong>
++      <code>{code}</code>
++      <div className="small muted">有効期限：{fmtDate(expiresAt)}</div>
++      {USER_APP_URL ? (
++        <div className="small">
++          登録URL：<code>{claimUrlOf(code)}</code>
++        </div>
++      ) : (
++        <div className="small muted">
++          登録URLは未設定です（.env の VITE_USER_APP_URL を設定すると、URLも表示されます）
++        </div>
++      )}
++      <div className="row" style={{ flexWrap: 'wrap' }}>
++        <button className="ghost" onClick={() => copy('コードをコピーしました', code)}>
++          コードをコピー
++        </button>
++        {USER_APP_URL && (
++          <button className="ghost" onClick={() => copy('URLをコピーしました', claimUrlOf(code))}>
++            URLをコピー
++          </button>
++        )}
++        <button className="ghost" onClick={() => copy('案内文をコピーしました', message)}>
++          案内文をコピー
++        </button>
++        <a href={mailto} className="ghost" style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid var(--line)', textDecoration: 'none', color: 'var(--text)' }}>
++          メールで送る
++        </a>
++      </div>
++      {copied && <span className="small ok">{copied}</span>}
++    </div>
++  );
+ }
+ 
+ export function IssuePage() {
+@@ -16,6 +90,7 @@
+   const [userId, setUserId] = useState('');
+   const [templateId, setTemplateId] = useState('');
+   const [expires, setExpires] = useState('');
++  const [claimDays, setClaimDays] = useState('7');
+   const [result, setResult] = useState<IssueResult | null>(null);
+   const [error, setError] = useState<string | null>(null);
+   const [busy, setBusy] = useState(false);
+@@ -42,6 +117,7 @@
+         userId,
+         templateId,
+         expiresAt: dateToEpoch(expires),
++        claimDays: Number(claimDays),
+       });
+       setResult(r);
+     } catch (err) {
+@@ -53,12 +129,14 @@
+ 
+   // 表示するテンプレートは、発行したカードのもの（選び直しても表示は変わらない）
+   const tpl = templates.find((t) => t.id === (result?.card.templateId ?? templateId));
+-  // 発行直後の表示は、選んだテンプレートで描く（発行したカードのQR・番号を入れる）
+ 
+   return (
+     <div className="split">
+       <section className="panel">
+         <h2>カードを発行</h2>
++        <p className="muted small" style={{ marginTop: 8 }}>
++          発行すると、利用者は「登録コード」（またはURL）で自分のウォレットに登録します。QRの読み取りは不要です。
++        </p>
+         <form className="stack" style={{ marginTop: 12 }} onSubmit={issue}>
+           <label>
+             ユーザー
+@@ -83,9 +161,20 @@
+             </select>
+           </label>
+           <label>
+-            有効期限（任意）
++            カードの有効期限（任意）
+             <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+           </label>
++          <label>
++            登録コードの有効期限
++            <select value={claimDays} onChange={(e) => setClaimDays(e.target.value)}>
++              <option value="1">1日</option>
++              <option value="3">3日</option>
++              <option value="7">7日（既定）</option>
++              <option value="14">14日</option>
++              <option value="30">30日</option>
++              <option value="90">90日</option>
++            </select>
++          </label>
+           <button type="submit" disabled={busy}>
+             {busy ? '発行中…' : '発行する'}
+           </button>
+@@ -103,7 +192,12 @@
+             {tpl ? (
+               <CardPreview
+                 design={tpl.design}
+-                values={{ id: result.card.id, qr: result.qr, exp: result.card.expiresAt ? new Date(result.card.expiresAt * 1000).toLocaleDateString('ja-JP') : '指定なし', issueDate: new Date(result.card.issuedAt * 1000).toLocaleDateString('ja-JP') }}
++                values={{
++                  id: result.card.id,
++                  qr: result.qr,
++                  exp: result.card.expiresAt ? new Date(result.card.expiresAt * 1000).toLocaleDateString('ja-JP') : '指定なし',
++                  issueDate: new Date(result.card.issuedAt * 1000).toLocaleDateString('ja-JP'),
++                }}
+               />
+             ) : (
+               <div className="qr-box">
+@@ -111,9 +205,13 @@
+               </div>
+             )}
+             <p className="small muted">カードID: {result.card.id}</p>
++            <ClaimShare code={result.claim.code} expiresAt={result.claim.expiresAt} />
++            <p className="small muted" style={{ marginTop: 8 }}>
++              この登録コードは、ここでだけ表示されます。控えてから利用者へ送ってください。
++            </p>
+           </>
+         ) : (
+-          <p className="muted">発行するとここにQRコードが表示されます</p>
++          <p className="muted">発行するとここに登録コードが表示されます</p>
+         )}
+       </section>
+     </div>
+diff -ruN app/persol-main/persol-admin/src/pages/OAuthClientsPage.tsx pkg/persol-main/persol-admin/src/pages/OAuthClientsPage.tsx
+--- app/persol-main/persol-admin/src/pages/OAuthClientsPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-admin/src/pages/OAuthClientsPage.tsx	2026-12-17 05:08:42.830369550 +0000
+@@ -9,8 +9,30 @@
+   revoked: number;
+   createdAt: number;
+   confidential: number;
++  scopes: string[];
+ }
+ 
++type Scope = 'card:read' | 'card:auth' | 'card:pass' | 'card:message';
++
++/** 連携の種類の説明（登録画面・一覧で使う） */
++const SCOPE_LABEL: Record<Scope, string> = {
++  'card:read': 'カード情報の読み取り（card:read）',
++  'card:auth': '本人確認（card:auth）',
++  'card:pass': '認証許可証の確認（card:pass）',
++  'card:message': 'カード宛てのメッセージ送信（card:message）',
++};
++const SCOPE_SHORT: Record<string, string> = {
++  'card:read': 'カード情報',
++  'card:auth': '本人確認',
++  'card:pass': '認証許可証',
++  'card:message': 'メッセージ',
++};
++const PIN_SCOPE_NOTE: Partial<Record<Scope, string>> = {
++  'card:auth': '本人確認は、利用者がカードのPINを入力して同意した時だけ行われます。アプリにはPINやカード番号は渡りません。',
++  'card:pass': '認証許可証は、利用者がPINで同意した時だけ使えます。アプリは6桁のコードを確認できますが、カード番号は受け取りません。',
++  'card:message': 'メッセージは、このアプリに同意したカード宛てにだけ送れます（10分で20件まで）。PINは不要です。',
++};
++
+ interface Created {
+   clientId: string;
+   clientSecret: string | null;
+@@ -25,6 +47,7 @@
+   const [developer, setDeveloper] = useState('');
+   const [uris, setUris] = useState('');
+   const [confidential, setConfidential] = useState(true);
++  const [scopes, setScopes] = useState<Scope[]>(['card:read']);
+   const [created, setCreated] = useState<Created | null>(null);
+   const [error, setError] = useState<string | null>(null);
+ 
+@@ -41,6 +64,10 @@
+     void load();
+   }, []);
+ 
++  const toggleScope = (s: Scope) => {
++    setScopes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
++  };
++
+   const create = async () => {
+     setError(null);
+     setCreated(null);
+@@ -54,11 +81,13 @@
+         developer: developer || undefined,
+         redirectUris,
+         confidential,
++        scopes,
+       });
+       setCreated(r);
+       setName('');
+       setDeveloper('');
+       setUris('');
++      setScopes(['card:read']);
+       await load();
+     } catch (e) {
+       setError(errorMessage(e));
+@@ -95,6 +124,26 @@
+             戻り先（1行に1つ。https、またはlocalhostのhttp）
+             <textarea rows={3} value={uris} onChange={(e) => setUris(e.target.value)} placeholder="https://example.com/callback" />
+           </label>
++          <div className="span2">
++            <div className="small muted" style={{ marginBottom: 6 }}>
++              この連携アプリにできること（複数選べます）
++            </div>
++            <div className="stack" style={{ gap: 6 }}>
++              {(Object.keys(SCOPE_LABEL) as Scope[]).map((s) => (
++                <label key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
++                  <input type="checkbox" checked={scopes.includes(s)} onChange={() => toggleScope(s)} />
++                  <span>{SCOPE_LABEL[s]}</span>
++                </label>
++              ))}
++              {(Object.keys(PIN_SCOPE_NOTE) as Scope[])
++                .filter((s) => scopes.includes(s))
++                .map((s) => (
++                  <span key={s} className="small muted">
++                    {PIN_SCOPE_NOTE[s]}
++                  </span>
++                ))}
++            </div>
++          </div>
+           <label className="span2">
+             <span className="row">
+               <input type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} />
+@@ -103,7 +152,7 @@
+           </label>
+         </div>
+         <div className="row">
+-          <button onClick={create} disabled={!name.trim() || !uris.trim()}>
++          <button onClick={create} disabled={!name.trim() || !uris.trim() || scopes.length === 0}>
+             登録する
+           </button>
+         </div>
+@@ -133,6 +182,8 @@
+                 <div className="muted small">
+                   {c.developer ? `開発者：${c.developer} ・ ` : ''}
+                   {c.confidential ? '機密' : '公開（PKCE）'}
++                  {' ・ '}
++                  {c.scopes.map((x) => SCOPE_SHORT[x] ?? x).join(' / ')}
+                 </div>
+                 <div className="small">
+                   <code>{c.clientId}</code>
+diff -ruN app/persol-main/persol-user/src/App.tsx pkg/persol-main/persol-user/src/App.tsx
+--- app/persol-main/persol-user/src/App.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/App.tsx	2026-12-17 05:08:42.833030204 +0000
+@@ -1,7 +1,8 @@
+ import { useLayoutEffect } from 'react';
+-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
++import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+ import { LiquidBackdrop } from './components/common/LiquidBackdrop';
+ import { AppLayout } from './components/layout/AppLayout';
++import { savePendingClaim } from './lib/claim';
+ import { isLoggedIn } from './lib/session';
+ import { isOnboarded } from './lib/storage';
+ import { useAppStore } from './store/AppContext';
+@@ -18,7 +19,11 @@
+ 
+ /** ログインしていなければ、導入画面かログイン画面へ送る */
+ function RequireLogin() {
++  const location = useLocation();
+   if (isLoggedIn()) return <Outlet />;
++  // 登録URLから開いた時は、ログイン後に続けて登録できるようコードを覚えておく
++  const code = new URLSearchParams(location.search).get('code');
++  if (location.pathname === '/register' && code) savePendingClaim(code);
+   return <Navigate to={isOnboarded() ? '/login' : '/welcome'} replace />;
+ }
+ 
+diff -ruN app/persol-main/persol-user/src/components/auth/MessageInbox.tsx pkg/persol-main/persol-user/src/components/auth/MessageInbox.tsx
+--- app/persol-main/persol-user/src/components/auth/MessageInbox.tsx	1970-01-01 00:00:00.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/auth/MessageInbox.tsx	2026-12-17 05:08:42.831739163 +0000
+@@ -0,0 +1,106 @@
++import { useEffect, useState } from 'react';
++import { api, errorMessage } from '../../lib/api';
++import { fmtDate } from '../../lib/format';
++import type { Message } from '../../types';
++
++/** 受信箱：外部アプリからカード宛てに届いたメッセージ（認証コードを含む） */
++export function MessageInbox() {
++  const [items, setItems] = useState<Message[] | null>(null);
++  const [error, setError] = useState<string | null>(null);
++  const [openId, setOpenId] = useState<string | null>(null);
++
++  useEffect(() => {
++    api<{ messages: Message[] }>('GET', '/api/messages')
++      .then((r) => setItems(r.messages))
++      .catch((e) => {
++        setError(errorMessage(e));
++        setItems([]);
++      });
++  }, []);
++
++  const toggle = async (m: Message) => {
++    setOpenId(openId === m.id ? null : m.id);
++    if (m.readAt !== null) return;
++    try {
++      await api('POST', `/api/messages/${m.id}/read`);
++      const at = Math.floor(Date.now() / 1000);
++      setItems((cur) => cur?.map((x) => (x.id === m.id ? { ...x, readAt: at } : x)) ?? null);
++    } catch {
++      /* 既読にできなくても、内容は表示する */
++    }
++  };
++
++  const unread = items?.filter((m) => m.readAt === null).length ?? 0;
++
++  return (
++    <section className="space-y-2.5 pt-2">
++      <div className="flex items-center justify-between px-1">
++        <span className="text-[13px] font-bold text-m3-onSurfaceVariant">受信メッセージ</span>
++        {unread > 0 && (
++          <span className="rounded-full bg-m3-primary px-2.5 py-0.5 text-[11px] font-semibold text-m3-onPrimary">
++            未読 {unread}
++          </span>
++        )}
++      </div>
++
++      {items === null && <div className="px-1 text-[13px] text-m3-onSurfaceVariant">読み込み中…</div>}
++      {error && <p className="px-1 text-[12px] font-medium text-m3-error">{error}</p>}
++      {items?.length === 0 && !error && (
++        <div className="rounded-[20px] bg-m3-surfaceContainerLow px-4 py-3.5 text-[13px] text-m3-onSurfaceVariant">
++          届いたメッセージはありません
++        </div>
++      )}
++
++      {items && items.length > 0 && (
++        <ul className="divide-y divide-m3-outlineVariant/40 overflow-hidden rounded-[20px] bg-m3-surfaceContainerLow">
++          {items.map((m) => {
++            const isOpen = openId === m.id;
++            return (
++              <li key={m.id}>
++                <button
++                  type="button"
++                  onClick={() => void toggle(m)}
++                  className="flex w-full items-start gap-3 px-4 py-3.5 text-left hover:bg-m3-surfaceContainer"
++                >
++                  <span
++                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${m.readAt === null ? 'bg-m3-primary' : 'bg-transparent'}`}
++                  />
++                  <span className="min-w-0 flex-1">
++                    <span className="flex items-center gap-2">
++                      <span className={`truncate text-[14px] ${m.readAt === null ? 'font-bold' : 'font-semibold'}`}>{m.title}</span>
++                      {m.kind === 'auth_code' && (
++                        <span className="shrink-0 rounded-full bg-m3-secondaryContainer px-2 py-0.5 text-[10px] font-semibold text-m3-onSecondaryContainer">
++                          認証コード
++                        </span>
++                      )}
++                    </span>
++                    <span className="block truncate text-[11px] text-m3-onSurfaceVariant">
++                      {m.appName} ・ {m.cardId} ・ {fmtDate(m.createdAt)}
++                    </span>
++                  </span>
++                </button>
++
++                {isOpen && (
++                  <div className="space-y-3 px-4 pb-4 pl-9 text-[13px]">
++                    {m.body && <p className="whitespace-pre-wrap leading-relaxed text-m3-onSurface">{m.body}</p>}
++                    {m.kind === 'auth_code' &&
++                      (m.code ? (
++                        <div className="rounded-[16px] bg-m3-surfaceContainerHighest px-4 py-3 text-center">
++                          <div className="font-mono text-[24px] font-bold tracking-[0.2em]">{m.code}</div>
++                          <div className="mt-1 text-[11px] text-m3-onSurfaceVariant">
++                            有効期限：{m.expiresAt ? fmtDate(m.expiresAt) : '—'}
++                          </div>
++                        </div>
++                      ) : (
++                        <div className="text-[12px] text-m3-error">この認証コードは期限が切れています</div>
++                      ))}
++                  </div>
++                )}
++              </li>
++            );
++          })}
++        </ul>
++      )}
++    </section>
++  );
++}
+diff -ruN app/persol-main/persol-user/src/components/card/CardInfoSheet.tsx pkg/persol-main/persol-user/src/components/card/CardInfoSheet.tsx
+--- app/persol-main/persol-user/src/components/card/CardInfoSheet.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/card/CardInfoSheet.tsx	2026-12-17 05:08:42.831770249 +0000
+@@ -1,6 +1,7 @@
+ import { useState } from 'react';
+ import { BottomSheet } from '../common/BottomSheet';
+ import { ConfirmDialog } from '../common/ConfirmDialog';
++import { PassCodePanel } from './PassCodePanel';
+ import { PinChangeFlow } from './PinChangeFlow';
+ import { cardStateLabel } from './CardListItem';
+ import { useFeedback } from '../../hooks/useFeedback';
+@@ -108,6 +109,8 @@
+               ))}
+             </dl>
+ 
++            <PassCodePanel cardId={card.id} enabled={open && card.hasPin} />
++
+             {error && <p className="text-[12px] font-medium text-m3-error">{error}</p>}
+ 
+             <div className="grid grid-cols-2 gap-2.5">
+@@ -152,7 +155,7 @@
+       >
+         「{card.id}」をこの端末のウォレットから外します。
+         <br />
+-        QRを読み取れば、いつでも戻せます。
++        登録コードがあれば、いつでも戻せます。
+       </ConfirmDialog>
+     </>
+   );
+diff -ruN app/persol-main/persol-user/src/components/card/PassCodePanel.tsx pkg/persol-main/persol-user/src/components/card/PassCodePanel.tsx
+--- app/persol-main/persol-user/src/components/card/PassCodePanel.tsx	1970-01-01 00:00:00.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/card/PassCodePanel.tsx	2026-12-17 05:08:42.831800231 +0000
+@@ -0,0 +1,72 @@
++import { useEffect, useRef, useState } from 'react';
++import { api, errorMessage } from '../../lib/api';
++import type { PassCode } from '../../types';
++
++/** 取り直す間隔の下限（端末の時計が大きくずれていても、連続して問い合わせないため） */
++const MIN_REFETCH_MS = 5000;
++
++/**
++ * カードの認証コード（認証許可証用の6桁）。30秒ごとに変わるので、切り替わりの時に取り直す。
++ * enabled が false の間は問い合わせない（シートを閉じている間など）。
++ */
++export function PassCodePanel({ cardId, enabled }: { cardId: string; enabled: boolean }) {
++  const [pass, setPass] = useState<PassCode | null>(null);
++  const [error, setError] = useState<string | null>(null);
++  const [nowSec, setNowSec] = useState(() => Date.now() / 1000);
++  const lastFetch = useRef(0);
++  const inFlight = useRef(false);
++
++  const load = async () => {
++    if (inFlight.current) return;
++    inFlight.current = true;
++    lastFetch.current = Date.now();
++    try {
++      const r = await api<PassCode>('GET', `/api/cards/${cardId}/pass-code`);
++      setPass(r);
++      setError(null);
++    } catch (e) {
++      setPass(null);
++      setError(errorMessage(e));
++    } finally {
++      inFlight.current = false;
++    }
++  };
++
++  useEffect(() => {
++    if (!enabled) return;
++    void load();
++    const timer = window.setInterval(() => {
++      setNowSec(Date.now() / 1000);
++    }, 1000);
++    return () => window.clearInterval(timer);
++    // 別のカードに切り替わった時だけ取り直す
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [cardId, enabled]);
++
++  // 切り替わり時刻を過ぎたら取り直す（連続しないように間隔を空ける）
++  useEffect(() => {
++    if (!enabled || !pass) return;
++    if (nowSec >= pass.expiresAt && Date.now() - lastFetch.current >= MIN_REFETCH_MS) void load();
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [nowSec, enabled, pass]);
++
++  const remaining = pass ? Math.max(0, Math.ceil(pass.expiresAt - nowSec)) : 0;
++  const digits = pass ? `${pass.code.slice(0, 3)} ${pass.code.slice(3)}` : '--- ---';
++
++  return (
++    <section className="space-y-2.5 rounded-[20px] bg-m3-primaryContainer/60 p-4 text-m3-onPrimaryContainer">
++      <div className="flex items-center justify-between gap-3">
++        <span className="text-[13px] font-bold">認証コード（認証許可証）</span>
++        {pass && <span className="font-mono text-[12px] opacity-80">あと {remaining} 秒</span>}
++      </div>
++      <div className="text-center font-mono text-[30px] font-bold tracking-[0.12em]">{digits}</div>
++      {error ? (
++        <p className="text-center text-[12px] font-medium text-m3-error">{error}</p>
++      ) : (
++        <p className="text-center text-[11px] leading-relaxed opacity-80">
++          30秒ごとに変わります。外部アプリでカードの確認を求められたら、この番号を入力してください。
++        </p>
++      )}
++    </section>
++  );
++}
+diff -ruN app/persol-main/persol-user/src/components/register/ScanStep.tsx pkg/persol-main/persol-user/src/components/register/ScanStep.tsx
+--- app/persol-main/persol-user/src/components/register/ScanStep.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/register/ScanStep.tsx	1970-01-01 00:00:00.000000000 +0000
+@@ -1,169 +0,0 @@
+-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+-import { useQrScanner } from '../../hooks/useQrScanner';
+-
+-interface ScanStepProps {
+-  scanning: boolean;
+-  done: boolean;
+-  onRaw: (raw: string) => boolean;
+-}
+-
+-// この距離以上スワイプしたら通常サイズに戻す（どの方向でも可）
+-const COLLAPSE_SWIPE_PX = 60;
+-// ドラッグ直後に発生するクリックを無視する時間（ms）
+-const CLICK_GUARD_MS = 350;
+-
+-export function ScanStep({ scanning, done, onRaw }: ScanStepProps) {
+-  // 同じ要素を拡大するので、カメラのストリームは切れない
+-  const { videoRef, running, error, videoInfo } = useQrScanner(scanning, onRaw);
+-  const [expanded, setExpanded] = useState(false);
+-  const finderRef = useRef<HTMLDivElement>(null);
+-  const firstRect = useRef<DOMRect | null>(null);
+-  const dragStart = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+-  const lastDragEnd = useRef(0);
+-
+-  const changeSize = (next: boolean) => {
+-    firstRect.current = finderRef.current?.getBoundingClientRect() ?? null;
+-    setExpanded(next);
+-  };
+-
+-  // FLIP：変更前の位置・サイズから現在の位置へ変形アニメーションする
+-  useLayoutEffect(() => {
+-    const el = finderRef.current;
+-    const first = firstRect.current;
+-    firstRect.current = null;
+-    if (!el || !first) return;
+-
+-    const last = el.getBoundingClientRect();
+-    const dx = first.left - last.left;
+-    const dy = first.top - last.top;
+-    const sx = first.width / last.width;
+-    const sy = first.height / last.height;
+-
+-    el.style.transition = 'none';
+-    el.style.transformOrigin = 'top left';
+-    el.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+-    void el.offsetWidth;
+-    el.style.transition = 'transform 0.42s var(--m3-motion-emphasized)';
+-    el.style.transform = 'none';
+-  }, [expanded]);
+-
+-  // Escape で縮小
+-  useEffect(() => {
+-    if (!expanded) return;
+-    const onKey = (e: KeyboardEvent) => {
+-      if (e.key === 'Escape') changeSize(false);
+-    };
+-    window.addEventListener('keydown', onKey);
+-    return () => window.removeEventListener('keydown', onKey);
+-  }, [expanded]);
+-
+-  // 拡大中はどこでスワイプしても、一定以上動かせば通常サイズに戻る
+-  const handleDragDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+-    if (!expanded || (e.target as HTMLElement).closest('button')) return;
+-    dragStart.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+-    if (finderRef.current) finderRef.current.style.transition = 'none';
+-  };
+-
+-  const handleDragMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+-    const d = dragStart.current;
+-    const el = finderRef.current;
+-    if (!d || !el) return;
+-    d.dx = e.clientX - d.x;
+-    d.dy = e.clientY - d.y;
+-    // 下方向だけ指に合わせて動かす（視覚的な手応え）
+-    el.style.transform = d.dy > 0 ? `translateY(${d.dy}px)` : 'none';
+-  };
+-
+-  const handleDragEnd = () => {
+-    const d = dragStart.current;
+-    const el = finderRef.current;
+-    dragStart.current = null;
+-    if (!d || !el) return;
+-
+-    const distance = Math.hypot(d.dx, d.dy);
+-    if (distance > 8) lastDragEnd.current = Date.now();
+-    if (distance >= COLLAPSE_SWIPE_PX) {
+-      changeSize(false);
+-      return;
+-    }
+-    // 閾値に届かなければ元の位置に戻す
+-    el.style.transition = 'transform 0.3s var(--m3-motion-standard)';
+-    el.style.transform = 'none';
+-  };
+-
+-  return (
+-    <div className="space-y-4">
+-      <div
+-        ref={finderRef}
+-        className={`finder ${expanded ? 'expanded' : 'cursor-zoom-in'}`}
+-        onClick={() => {
+-          // ドラッグ直後のクリックで再度拡大しないようにする
+-          if (Date.now() - lastDragEnd.current < CLICK_GUARD_MS) return;
+-          if (!expanded) changeSize(true);
+-        }}
+-        onPointerDown={handleDragDown}
+-        onPointerMove={handleDragMove}
+-        onPointerUp={handleDragEnd}
+-        onPointerCancel={handleDragEnd}
+-        role="button"
+-        aria-label="QRコード読取を拡大"
+-      >
+-        <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay />
+-
+-        {!running && (
+-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80">
+-            <i className={`fa-solid ${error ? 'fa-video-slash' : 'fa-camera'} text-5xl`} />
+-            <span className="px-6 text-center text-[13px]">{error ?? 'カメラを起動しています…'}</span>
+-          </div>
+-        )}
+-
+-        {/* 正方形の枠は常に中央に固定（拡大しても大きさは変わらない） */}
+-        <div className="scan-frame">
+-          <div className="absolute top-0 left-0 w-8 h-8 border-t-[3.5px] border-l-[3.5px] border-m3-primaryContainer rounded-tl-xl" />
+-          <div className="absolute top-0 right-0 w-8 h-8 border-t-[3.5px] border-r-[3.5px] border-m3-primaryContainer rounded-tr-xl" />
+-          <div className="absolute bottom-0 left-0 w-8 h-8 border-b-[3.5px] border-l-[3.5px] border-m3-primaryContainer rounded-bl-xl" />
+-          <div className="absolute bottom-0 right-0 w-8 h-8 border-b-[3.5px] border-r-[3.5px] border-m3-primaryContainer rounded-br-xl" />
+-        </div>
+-
+-        {done && (
+-          <div className="absolute inset-0 bg-m3-success/95 flex flex-col items-center justify-center text-white m3-view-enter">
+-            <i className="fa-solid fa-circle-check text-6xl mb-2" />
+-            <span className="text-base font-semibold">読取完了</span>
+-          </div>
+-        )}
+-
+-        {expanded ? (
+-          <>
+-            <button
+-              type="button"
+-              aria-label="拡大を閉じる"
+-              onClick={(e) => {
+-                e.stopPropagation();
+-                changeSize(false);
+-              }}
+-              className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-black/50 text-white flex items-center justify-center"
+-            >
+-              <i className="fa-solid fa-xmark" />
+-            </button>
+-            <div className="absolute top-2 left-0 right-0 flex justify-center pointer-events-none">
+-              <span className="w-10 h-1 rounded-full bg-white/60" />
+-            </div>
+-          </>
+-        ) : (
+-          <div className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center text-xs pointer-events-none">
+-            <i className="fa-solid fa-expand" />
+-          </div>
+-        )}
+-      </div>
+-
+-      {running && (
+-        <p className="text-center text-[11px] text-m3-onSurfaceVariant">
+-          読み取り中{videoInfo ? `（映像 ${videoInfo}）` : '（映像が届いていません）'}
+-        </p>
+-      )}
+-      <p className="text-center text-[12px] text-m3-onSurfaceVariant">
+-        カードのQRコードをかざしてください（タップで拡大）
+-      </p>
+-    </div>
+-  );
+-}
+diff -ruN app/persol-main/persol-user/src/components/settings/CardManagement.tsx pkg/persol-main/persol-user/src/components/settings/CardManagement.tsx
+--- app/persol-main/persol-user/src/components/settings/CardManagement.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/settings/CardManagement.tsx	2026-12-17 05:08:42.831990375 +0000
+@@ -39,7 +39,7 @@
+           className="m3-ripple-host inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-m3-primary hover:bg-m3-primary/10"
+         >
+           <i className="fa-solid fa-plus" />
+-          QRで追加
++          登録コードで追加
+         </button>
+       </div>
+ 
+@@ -79,7 +79,7 @@
+         onConfirm={() => void removeConfirmed()}
+         onCancel={() => setTarget(null)}
+       >
+-        「{target?.id}」をこの端末から外します。QRで戻せます。
++        「{target?.id}」をこの端末から外します。登録コードがあれば戻せます。
+       </ConfirmDialog>
+     </>
+   );
+diff -ruN app/persol-main/persol-user/src/components/settings/ExternalLinks.tsx pkg/persol-main/persol-user/src/components/settings/ExternalLinks.tsx
+--- app/persol-main/persol-user/src/components/settings/ExternalLinks.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/components/settings/ExternalLinks.tsx	2026-12-17 05:08:42.831999539 +0000
+@@ -7,6 +7,14 @@
+ import { notify } from '../../lib/snackbar';
+ import type { Consent } from '../../types';
+ 
++/** 連携の種類の表示名 */
++const SCOPE_NAME: Record<string, string> = {
++  'card:read': 'カード情報',
++  'card:auth': '本人確認',
++  'card:pass': '認証許可証',
++  'card:message': 'メッセージ',
++};
++
+ /** 外部連携（許可したアプリ）の一覧と取り消し */
+ export function ExternalLinks() {
+   const feedback = useFeedback();
+@@ -58,7 +66,8 @@
+             <div className="min-w-0">
+               <div className="truncate text-[14px] font-semibold">{c.appName}</div>
+               <div className="truncate text-[11px] text-m3-onSurfaceVariant">
+-                {c.developer ? `開発者：${c.developer} · ` : ''}許可日 {fmtDate(c.createdAt)}
++                {c.developer ? `開発者：${c.developer} · ` : ''}
++                {SCOPE_NAME[c.scope] ?? c.scope} · 許可日 {fmtDate(c.createdAt)}
+               </div>
+             </div>
+             <button
+diff -ruN app/persol-main/persol-user/src/hooks/useQrScanner.ts pkg/persol-main/persol-user/src/hooks/useQrScanner.ts
+--- app/persol-main/persol-user/src/hooks/useQrScanner.ts	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/hooks/useQrScanner.ts	1970-01-01 00:00:00.000000000 +0000
+@@ -1,255 +0,0 @@
+-import { useEffect, useRef, useState } from 'react';
+-import {
+-  BarcodeFormat,
+-  BinaryBitmap,
+-  DecodeHintType,
+-  GlobalHistogramBinarizer,
+-  HybridBinarizer,
+-  QRCodeReader,
+-  RGBLuminanceSource,
+-} from '@zxing/library';
+-import { notify } from '../lib/snackbar';
+-
+-// 解析に使う映像の最大サイズ（px）と読み取り間隔（ms）
+-const MAX_SIDE = 960;
+-const SCAN_INTERVAL_MS = 150;
+-// 枠の範囲（映像の中央）。枠より少し広めに取る
+-const CENTER_RATIO = 0.9;
+-
+-/** カメラを開く。機種・ブラウザによって通らない条件があるため、段階的に緩める */
+-async function openCamera(): Promise<MediaStream> {
+-  if (!navigator.mediaDevices?.getUserMedia) {
+-    throw new Error('UNSUPPORTED');
+-  }
+-  const attempts: MediaStreamConstraints[] = [
+-    { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+-    { video: { facingMode: 'environment' }, audio: false },
+-    { video: true, audio: false },
+-  ];
+-  let lastError: unknown = null;
+-  for (const constraints of attempts) {
+-    try {
+-      return await navigator.mediaDevices.getUserMedia(constraints);
+-    } catch (e) {
+-      lastError = e;
+-      // 許可されていない場合は、何度試しても同じなので打ち切る
+-      if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break;
+-    }
+-  }
+-  throw lastError;
+-}
+-
+-/** カメラの失敗理由を利用者向けの文章にする */
+-function describeCameraError(e: unknown): string {
+-  if (e instanceof Error && e.message === 'UNSUPPORTED') {
+-    return 'このページではカメラを使えません（HTTPS接続が必要です）';
+-  }
+-  const name = e instanceof DOMException ? e.name : '';
+-  switch (name) {
+-    case 'NotAllowedError':
+-    case 'SecurityError':
+-      return 'カメラの使用が許可されていません。ブラウザの設定で許可してください';
+-    case 'NotFoundError':
+-    case 'OverconstrainedError':
+-      return 'カメラが見つかりません';
+-    case 'NotReadableError':
+-      return 'カメラが他のアプリで使用中です。アプリを閉じてから再度お試しください';
+-    default:
+-      return `カメラを起動できません（${name || '不明なエラー'}）`;
+-  }
+-}
+-
+-/** 明るさの範囲を広げる（薄いコントラストの画面撮影に効く） */
+-function stretchContrast(gray: Uint8ClampedArray): void {
+-  const hist = new Uint32Array(256);
+-  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+-  const tail = gray.length * 0.01;
+-
+-  let lo = 0;
+-  let acc = 0;
+-  for (let i = 0; i < 256; i++) {
+-    acc += hist[i];
+-    if (acc > tail) {
+-      lo = i;
+-      break;
+-    }
+-  }
+-  let hi = 255;
+-  acc = 0;
+-  for (let i = 255; i >= 0; i--) {
+-    acc += hist[i];
+-    if (acc > tail) {
+-      hi = i;
+-      break;
+-    }
+-  }
+-
+-  const span = Math.max(1, hi - lo);
+-  for (let i = 0; i < gray.length; i++) {
+-    gray[i] = ((gray[i] - lo) * 255) / span;
+-  }
+-}
+-
+-/**
+- * カメラでQRを連続読取する（ZXing の QRCodeReader を直接使用）。
+- * 二値化の方式を2種類試し、コントラストを補正してから読む。
+- * onRaw が true を返したら読取を終了する。
+- */
+-export function useQrScanner(enabled: boolean, onRaw: (raw: string) => boolean) {
+-  const videoRef = useRef<HTMLVideoElement>(null);
+-  const [running, setRunning] = useState(false);
+-  const [error, setError] = useState<string | null>(null);
+-  const [videoInfo, setVideoInfo] = useState<string | null>(null);
+-  const onRawRef = useRef(onRaw);
+-
+-  useEffect(() => {
+-    onRawRef.current = onRaw;
+-  }, [onRaw]);
+-
+-  useEffect(() => {
+-    if (!enabled) return;
+-
+-    let stopped = false;
+-    let raf = 0;
+-    let lastScan = 0;
+-    let stream: MediaStream | null = null;
+-
+-    const canvas = document.createElement('canvas');
+-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+-    const hints = new Map<DecodeHintType, unknown>();
+-    hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.QR_CODE]);
+-    hints.set(DecodeHintType.TRY_HARDER, true);
+-    const reader = new QRCodeReader();
+-
+-    // 2種類の二値化で読む。見つからなければ null
+-    const tryDecode = (source: RGBLuminanceSource): string | null => {
+-      try {
+-        return reader.decode(new BinaryBitmap(new HybridBinarizer(source)), hints).getText();
+-      } catch {
+-        /* 次の方式へ */
+-      }
+-      try {
+-        return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), hints).getText();
+-      } catch {
+-        return null;
+-      }
+-    };
+-
+-    // 映像の一部を切り出し、白い余白を付けて、グレースケールで読む
+-    const decodeRegion = (
+-      video: HTMLVideoElement,
+-      sx: number,
+-      sy: number,
+-      sw: number,
+-      sh: number,
+-    ): string | null => {
+-      if (!ctx) return null;
+-      const scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+-      const w = Math.max(1, Math.round(sw * scale));
+-      const h = Math.max(1, Math.round(sh * scale));
+-      const pad = Math.round(Math.min(w, h) * 0.06);
+-      const cw = w + pad * 2;
+-      const ch = h + pad * 2;
+-
+-      canvas.width = cw;
+-      canvas.height = ch;
+-      ctx.fillStyle = '#ffffff';
+-      ctx.fillRect(0, 0, cw, ch);
+-      ctx.drawImage(video, sx, sy, sw, sh, pad, pad, w, h);
+-
+-      const { data } = ctx.getImageData(0, 0, cw, ch);
+-      const gray = new Uint8ClampedArray(cw * ch);
+-      for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+-        gray[i] = (data[p] * 299 + data[p + 1] * 587 + data[p + 2] * 114) / 1000;
+-      }
+-
+-      // そのまま読めなければ、コントラストを広げて再挑戦
+-      const direct = tryDecode(new RGBLuminanceSource(gray, cw, ch));
+-      if (direct) return direct;
+-      stretchContrast(gray);
+-      return tryDecode(new RGBLuminanceSource(gray, cw, ch));
+-    };
+-
+-    const decodeFrame = (video: HTMLVideoElement): string | null => {
+-      const vw = video.videoWidth;
+-      const vh = video.videoHeight;
+-      const side = Math.min(vw, vh) * CENTER_RATIO;
+-      // 枠の中央を優先し、見つからなければ映像全体から探す
+-      return (
+-        decodeRegion(video, (vw - side) / 2, (vh - side) / 2, side, side) ??
+-        decodeRegion(video, 0, 0, vw, vh)
+-      );
+-    };
+-
+-    const tick = (now: number) => {
+-      if (stopped) return;
+-      // 1フレームの処理で例外が出ても読み取りを止めない
+-      try {
+-        if (now - lastScan >= SCAN_INTERVAL_MS) {
+-          lastScan = now;
+-          const video = videoRef.current;
+-          if (video && video.readyState >= 2 && video.videoWidth > 0) {
+-            const raw = decodeFrame(video);
+-            if (raw && onRawRef.current(raw)) return;
+-          }
+-        }
+-      } catch {
+-        /* 次のフレームで再試行 */
+-      }
+-      raf = requestAnimationFrame(tick);
+-    };
+-
+-    const start = async () => {
+-      let media: MediaStream;
+-      try {
+-        media = await openCamera();
+-      } catch (e) {
+-        const message = describeCameraError(e);
+-        setError(message);
+-        notify(message, 'err');
+-        return;
+-      }
+-      if (stopped) {
+-        media.getTracks().forEach((track) => track.stop());
+-        return;
+-      }
+-
+-      stream = media;
+-      const video = videoRef.current;
+-      if (!video) return;
+-
+-      // iOS / 自動再生の制約に対応するため、属性を直接設定する
+-      video.muted = true;
+-      video.defaultMuted = true;
+-      video.playsInline = true;
+-      video.setAttribute('playsinline', '');
+-      video.setAttribute('muted', '');
+-      video.autoplay = true;
+-      video.srcObject = media;
+-      try {
+-        await video.play();
+-      } catch {
+-        /* 再生の失敗は映像が出ないだけなので続行 */
+-      }
+-      if (stopped) return;
+-
+-      setError(null);
+-      setRunning(true);
+-      setVideoInfo(video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : null);
+-      raf = requestAnimationFrame(tick);
+-    };
+-
+-    void start();
+-
+-    return () => {
+-      stopped = true;
+-      cancelAnimationFrame(raf);
+-      stream?.getTracks().forEach((track) => track.stop());
+-      if (videoRef.current) videoRef.current.srcObject = null;
+-      setRunning(false);
+-      setVideoInfo(null);
+-    };
+-  }, [enabled]);
+-
+-  return { videoRef, running, error, videoInfo };
+-}
+diff -ruN app/persol-main/persol-user/src/lib/api.ts pkg/persol-main/persol-user/src/lib/api.ts
+--- app/persol-main/persol-user/src/lib/api.ts	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/lib/api.ts	2026-12-17 05:08:42.832148393 +0000
+@@ -94,8 +94,12 @@
+   invalid_scope: '要求された権限は許可されていません',
+   invalid_code_challenge: 'セキュリティ情報（PKCE）が正しくありません',
+   invalid_client: 'この連携アプリは無効、または登録されていません',
+-  invalid_qr: 'QRコードの内容が正しくありません',
+-  card_not_in_wallet: 'このカードはウォレットに登録されていません。QRを読み取り直してください',
++  invalid_claim_code: '登録コードが正しくありません（コードや登録URLを確認してください）',
++  claim_expired: '登録コードの有効期限が切れています。管理者に新しいコードを発行してもらってください',
++  pin_required: '本人確認（PIN）が必要です',
++  invalid_auth_token: '本人確認の結果が無効です。PINの入力からやり直してください',
++  auth_token_used: '本人確認の結果は既に使われています。PINの入力からやり直してください',
++  card_not_in_wallet: 'このカードはウォレットに登録されていません。登録コードで登録し直してください',
+   card_not_usable: 'このカードは現在利用できません',
+   invalid_current_pin: '現在のPINが違います',
+   invalid_current_password: '現在のパスワードが違います',
+diff -ruN app/persol-main/persol-user/src/lib/claim.ts pkg/persol-main/persol-user/src/lib/claim.ts
+--- app/persol-main/persol-user/src/lib/claim.ts	1970-01-01 00:00:00.000000000 +0000
++++ pkg/persol-main/persol-user/src/lib/claim.ts	2026-12-17 05:08:42.832115430 +0000
+@@ -0,0 +1,33 @@
++/**
++ * 登録コード（カードを登録するための認証コード）の扱い。
++ * 管理者が発行すると、コードや登録URLが外部アプリ（メールなど）で届く。
++ */
++
++/**
++ * 入力から登録コードを取り出す。
++ * 「CLM-XXXX-XXXX-XXXX-XXXX」、ハイフンや大文字小文字の揺れ、登録URL（…?code=…）のどれでも受け付ける。
++ * 形式が合わなければ null。
++ */
++export function extractClaimCode(raw: string): string | null {
++  const text = raw.trim();
++  // 登録URLを貼り付けた場合は、code= の値だけを使う
++  const m = /[?&]code=([^&#\s]+)/.exec(text);
++  let candidate = text;
++  if (m) {
++    try {
++      candidate = decodeURIComponent(m[1]);
++    } catch {
++      return null;
++    }
++  }
++  const s = candidate.toUpperCase().replace(/[^A-Z0-9]/g, '');
++  const body = s.length === 19 && s.startsWith('CLM') ? s.slice(3) : s;
++  return body.length === 16 ? body : null;
++}
++
++// ログイン前に開いた登録URLのコードを、ログイン後まで覚えておく（タブを閉じると消える）
++const PENDING_KEY = 'persol.pendingClaim';
++
++export const savePendingClaim = (code: string): void => sessionStorage.setItem(PENDING_KEY, code);
++export const getPendingClaim = (): string | null => sessionStorage.getItem(PENDING_KEY);
++export const clearPendingClaim = (): void => sessionStorage.removeItem(PENDING_KEY);
+diff -ruN app/persol-main/persol-user/src/lib/passParser.ts pkg/persol-main/persol-user/src/lib/passParser.ts
+--- app/persol-main/persol-user/src/lib/passParser.ts	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/lib/passParser.ts	1970-01-01 00:00:00.000000000 +0000
+@@ -1,7 +0,0 @@
+-/** QRの読み取り内容から、カード番号（PSQ2:PASS-…:署名）を確かめて取り出す。対象外なら null */
+-const CARD_QR = /^PSQ2:(PASS-[A-HJ-KM-NP-Z2-9]{10}):[0-9a-f]{16}$/;
+-
+-export function parseCardQr(raw: string): string | null {
+-  const m = CARD_QR.exec(raw.trim());
+-  return m ? raw.trim() : null;
+-}
+diff -ruN app/persol-main/persol-user/src/pages/AuthPage.tsx pkg/persol-main/persol-user/src/pages/AuthPage.tsx
+--- app/persol-main/persol-user/src/pages/AuthPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/AuthPage.tsx	2026-12-17 05:08:42.832339866 +0000
+@@ -1,5 +1,6 @@
+ import { useState } from 'react';
+ import { CardListItem, cardStateLabel } from '../components/card/CardListItem';
++import { MessageInbox } from '../components/auth/MessageInbox';
+ import { PinPad } from '../components/pin/PinPad';
+ import { PinSetupStep } from '../components/register/PinSetupStep';
+ import { SuccessMark } from '../components/common/SuccessMark';
+@@ -34,7 +35,7 @@
+         <div className="text-[15px] font-semibold text-m3-onSurface">
+           {state.cardsLoaded ? 'ウォレットにカードがありません' : '読み込み中…'}
+         </div>
+-        <div className="text-[12px] text-m3-onSurfaceVariant">認証するには、先にカードをQRで登録してください。</div>
++        <div className="text-[12px] text-m3-onSurfaceVariant">認証するには、先にカードを登録してください（登録コードが必要です）。</div>
+       </div>
+     );
+   }
+@@ -211,6 +212,7 @@
+           />
+         ))}
+       </div>
++      <MessageInbox />
+     </div>
+   );
+ }
+diff -ruN app/persol-main/persol-user/src/pages/HomePage.tsx pkg/persol-main/persol-user/src/pages/HomePage.tsx
+--- app/persol-main/persol-user/src/pages/HomePage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/HomePage.tsx	2026-12-17 05:08:42.832365578 +0000
+@@ -58,8 +58,8 @@
+             onClick={() => navigate('/register')}
+             className="m3-ripple-host rounded-full bg-m3-primary px-6 py-2.5 text-[13px] font-semibold text-m3-onPrimary"
+           >
+-            <i className="fa-solid fa-qrcode mr-1.5" />
+-            QRで登録
++            <i className="fa-solid fa-key mr-1.5" />
++            カードを登録
+           </button>
+         )}
+       </div>
+diff -ruN app/persol-main/persol-user/src/pages/LoginPage.tsx pkg/persol-main/persol-user/src/pages/LoginPage.tsx
+--- app/persol-main/persol-user/src/pages/LoginPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/LoginPage.tsx	2026-12-17 05:08:42.832310646 +0000
+@@ -2,6 +2,7 @@
+ import { Link, useNavigate } from 'react-router-dom';
+ import { AuthShell, Field } from '../components/auth/AuthShell';
+ import { api, errorMessage, setToken } from '../lib/api';
++import { getPendingClaim } from '../lib/claim';
+ import { syncCards } from '../lib/sync';
+ import { setOnboarded } from '../lib/storage';
+ import { useAppStore } from '../store/AppContext';
+@@ -23,7 +24,7 @@
+       setToken(r.token);
+       setOnboarded();
+       await syncCards(dispatch);
+-      navigate('/home', { replace: true });
++      navigate(getPendingClaim() ? '/register' : '/home', { replace: true });
+     } catch (err) {
+       setError(errorMessage(err));
+     } finally {
+diff -ruN app/persol-main/persol-user/src/pages/OAuthAuthorizePage.tsx pkg/persol-main/persol-user/src/pages/OAuthAuthorizePage.tsx
+--- app/persol-main/persol-user/src/pages/OAuthAuthorizePage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/OAuthAuthorizePage.tsx	2026-12-17 05:08:42.832351170 +0000
+@@ -1,5 +1,7 @@
+ import { useEffect, useState } from 'react';
+ import { useNavigate, useSearchParams } from 'react-router-dom';
++import { PinPad } from '../components/pin/PinPad';
++import { PIN_LENGTH } from '../constants/app';
+ import { api, errorMessage } from '../lib/api';
+ import { invalidateCache } from '../lib/cache';
+ 
+@@ -17,7 +19,39 @@
+   cards: RequestCard[];
+ }
+ 
+-const usable = (c: RequestCard) => c.status === 'active' && !c.expired;
++/** PIN での本人確認が必要な種類（同意の前に PIN を入力する） */
++const PIN_SCOPES = ['card:auth', 'card:pass'];
++
++/** 連携の種類ごとの説明（同意画面に表示する） */
++const SCOPE_TEXT: Record<string, { question: string; share: string; button: string }> = {
++  'card:pass': {
++    question: 'persolのカードの認証コードで、本人のカードかを確認することを許可しますか?',
++    share:
++      'PINで本人確認をした上で、このカードの認証コード（6桁・30秒ごとに変わる）を連携アプリが確認できるようにします。PINやカード番号は渡しません。',
++    button: 'PINで本人確認して許可',
++  },
++  'card:message': {
++    question: 'このカード宛てにメッセージを送ることを許可しますか?',
++    share:
++      '連携アプリが、このカードにメッセージ（認証コードなど）を送れるようにします。届いたメッセージは「認証」画面の受信メッセージで確認できます。',
++    button: '許可する',
++  },
++  'card:read': {
++    question: 'persolのカードの情報を共有することを許可しますか?',
++    share: 'カードの情報（認証番号・発行会社・有効期限・状態）を読み取ります。PINや本人を特定する情報は共有しません。',
++    button: '許可する',
++  },
++  'card:auth': {
++    question: 'persolのカードで本人確認をすることを許可しますか?',
++    share:
++      'このカードのPIN（4桁）で本人確認を行い、その結果（確認日時と、カードが利用できるか）を連携アプリに渡します。PINやカード番号は渡しません。',
++    button: 'PINで本人確認して許可',
++  },
++};
++
++/** 選んだカードで、この連携を使えるか（本人認証はPIN設定済みで一時停止していないこと） */
++const usable = (c: RequestCard, scope: string) =>
++  c.status === 'active' && !c.expired && (!PIN_SCOPES.includes(scope) || (c.hasPin && !c.paused));
+ 
+ /** 外部アプリからの同意画面（認可コードを発行して、戻り先へ返す） */
+ export function OAuthAuthorizePage() {
+@@ -35,19 +69,25 @@
+   const [error, setError] = useState<string | null>(null);
+   const [selected, setSelected] = useState<string | null>(null);
+   const [busy, setBusy] = useState(false);
++  // 本人認証（card:auth）のとき：PIN を入力する段階かどうか
++  const [pinStep, setPinStep] = useState(false);
++  const [pin, setPin] = useState('');
++  const [pinError, setPinError] = useState<string | null>(null);
++  const [shakeKey, setShakeKey] = useState(0);
+ 
+   useEffect(() => {
+     api<RequestInfo>('POST', '/api/oauth/request', req)
+       .then((r) => {
+         setInfo(r);
+-        setSelected(r.cards.find(usable)?.id ?? null);
++        setSelected(r.cards.find((c) => usable(c, r.scope))?.id ?? null);
+       })
+       .catch((e) => setError(errorMessage(e)));
+     // 初回だけ確認する
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
+ 
+-  const decide = async (approve: boolean) => {
++  /** 同意の結果を送り、戻り先（連携アプリ）へ移動する */
++  const submit = async (approve: boolean, authToken?: string) => {
+     setBusy(true);
+     setError(null);
+     try {
+@@ -55,10 +95,10 @@
+         ...req,
+         cardId: selected ?? undefined,
+         approve,
++        authToken,
+       });
+       // 連携の一覧は次に開いた時に取り直す
+       invalidateCache('consents');
+-      // 戻り先（連携アプリ）へ移動する
+       window.location.assign(r.redirect);
+     } catch (e) {
+       setError(errorMessage(e));
+@@ -66,6 +106,40 @@
+     }
+   };
+ 
++  /** 本人認証：PIN を照合し、成功したら認証トークンを付けて許可する */
++  const verifyPin = async (value: string) => {
++    if (!selected) return;
++    setBusy(true);
++    setPinError(null);
++    try {
++      const v = await api<{ token: string }>('POST', `/api/cards/${selected}/auth`, { pin: value });
++      await submit(true, v.token);
++    } catch (e) {
++      setPin('');
++      setShakeKey((k) => k + 1);
++      setPinError(errorMessage(e));
++      setBusy(false);
++    }
++  };
++
++  const handlePin = (next: string) => {
++    if (busy) return;
++    setPinError(null);
++    setPin(next);
++    if (next.length === PIN_LENGTH) window.setTimeout(() => void verifyPin(next), 160);
++  };
++
++  const decide = (approve: boolean) => {
++    if (!approve) return void submit(false);
++    if (info && PIN_SCOPES.includes(info.scope)) {
++      setPin('');
++      setPinError(null);
++      setPinStep(true);
++      return;
++    }
++    void submit(true);
++  };
++
+   const shell = (children: React.ReactNode) => (
+     <div className="fixed inset-0 overflow-y-auto bg-m3-surface" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+       <div className="mx-auto flex min-h-full max-w-[520px] flex-col gap-6 px-6 pb-40 pt-8 text-m3-onSurface">{children}</div>
+@@ -92,40 +166,85 @@
+     );
+   }
+ 
++  const text = SCOPE_TEXT[info.scope] ?? SCOPE_TEXT['card:read'];
++  const chosen = info.cards.find((c) => c.id === selected);
++
++  // 本人認証：PIN の入力画面
++  if (pinStep) {
++    return shell(
++      <>
++        <div className="space-y-2 text-center">
++          <div className="text-[13px] font-semibold text-m3-primary">本人確認</div>
++          <h1 className="text-[20px] font-bold leading-snug tracking-tight">
++            {info.client.name} に、本人確認の結果を渡します
++          </h1>
++          {chosen && (
++            <div className="font-mono text-[13px] text-m3-onSurfaceVariant">
++              カード：{chosen.id}
++            </div>
++          )}
++        </div>
++        <div className="space-y-3">
++          <div className="text-center text-[15px] font-bold text-m3-onSurface">PIN入力（4桁）</div>
++          <PinPad value={pin} onChange={handlePin} error={pinError ?? undefined} shakeKey={shakeKey} disabled={busy} />
++        </div>
++        <button
++          type="button"
++          disabled={busy}
++          onClick={() => {
++            setPinStep(false);
++            setPinError(null);
++            setPin('');
++          }}
++          className="m3-ripple-host mx-auto rounded-full px-5 py-2.5 text-[13px] font-semibold text-m3-primary hover:bg-m3-primary/10 disabled:opacity-50"
++        >
++          戻る
++        </button>
++      </>,
++    );
++  }
++
+   return (
+     <>
+       {shell(
+         <>
+           <div className="space-y-2 text-center">
+             <div className="text-[13px] font-semibold text-m3-primary">persol</div>
+-            <h1 className="text-[22px] font-bold leading-snug tracking-tight">
+-              persolのカードの情報を共有することを許可しますか?
+-            </h1>
++            <h1 className="text-[22px] font-bold leading-snug tracking-tight">{text.question}</h1>
+           </div>
+ 
+           <div className="space-y-1 rounded-[24px] border border-m3-outlineVariant/60 bg-m3-surfaceContainerLowest p-4 shadow-sm">
+             <div className="text-[15px] font-bold">{info.client.name}</div>
+-            <div className="text-[12px] text-m3-onSurfaceVariant">
+-              開発者：{info.client.developer ?? '不明'}
+-            </div>
++            <div className="text-[12px] text-m3-onSurfaceVariant">開発者：{info.client.developer ?? '不明'}</div>
+           </div>
+ 
+           <section className="space-y-3">
+             <div className="px-1 text-[13px] font-bold text-m3-onSurfaceVariant">共有する項目</div>
+-            <div className="rounded-[24px] bg-m3-surfaceContainerLow p-4 text-[13px] leading-relaxed">
+-              カードの情報（認証番号・発行会社・有効期限・状態）を読み取ります。PINや本人を特定する情報は共有しません。
+-            </div>
++            <div className="rounded-[24px] bg-m3-surfaceContainerLow p-4 text-[13px] leading-relaxed">{text.share}</div>
+           </section>
+ 
+           <section className="space-y-3">
+-            <div className="px-1 text-[13px] font-bold text-m3-onSurfaceVariant">共有するカード</div>
++            <div className="px-1 text-[13px] font-bold text-m3-onSurfaceVariant">使うカード</div>
+             <div className="space-y-2.5">
+               {info.cards.length === 0 && (
+-                <div className="text-[13px] text-m3-onSurfaceVariant">共有できるカードがありません</div>
++                <div className="text-[13px] text-m3-onSurfaceVariant">
++                  {PIN_SCOPES.includes(info.scope)
++                    ? '本人確認に使えるカードがありません（PINの設定と有効なカードが必要です）'
++                    : '共有できるカードがありません'}
++                </div>
+               )}
+               {info.cards.map((c) => {
+-                const ok = usable(c);
++                const ok = usable(c, info.scope);
+                 const isSelected = selected === c.id;
++                const reason = c.expired
++                  ? '期限切れ'
++                  : c.status !== 'active'
++                    ? '利用できません'
++                    : !c.hasPin
++                      ? 'PIN未設定'
++                      : c.paused
++                        ? '一時停止中'
++                        : '利用できます';
+                 return (
+                   <button
+                     key={c.id}
+@@ -141,7 +260,7 @@
+                     <span className="min-w-0">
+                       <span className="block truncate font-mono text-[14px] font-bold">{c.id}</span>
+                       <span className="block truncate text-[11px] text-m3-onSurfaceVariant">
+-                        {c.company || '発行会社なし'} ・ {ok ? '利用できます' : c.expired ? '期限切れ' : '利用できません'}
++                        {c.company || '発行会社なし'} ・ {reason}
+                       </span>
+                     </span>
+                     {isSelected && <i className="fa-solid fa-circle-check text-m3-primary" />}
+@@ -166,7 +285,7 @@
+           <button
+             type="button"
+             disabled={busy}
+-            onClick={() => void decide(false)}
++            onClick={() => decide(false)}
+             className="m3-ripple-host rounded-full border border-m3-outline bg-white py-3.5 text-[14px] font-semibold text-m3-primary hover:bg-m3-surfaceContainerLow disabled:opacity-50"
+           >
+             しない
+@@ -174,10 +293,10 @@
+           <button
+             type="button"
+             disabled={busy || !selected}
+-            onClick={() => void decide(true)}
+-            className="m3-ripple-host rounded-full bg-m3-primary py-3.5 text-[14px] font-semibold text-m3-onPrimary shadow-md hover:brightness-105 disabled:opacity-50"
++            onClick={() => decide(true)}
++            className="m3-ripple-host rounded-full bg-m3-primary py-3.5 text-[13px] font-semibold text-m3-onPrimary shadow-md hover:brightness-105 disabled:opacity-50"
+           >
+-            {busy ? '送信中…' : '許可する'}
++            {busy ? '送信中…' : text.button}
+           </button>
+         </div>
+       </div>
+diff -ruN app/persol-main/persol-user/src/pages/OAuthCallbackPage.tsx pkg/persol-main/persol-user/src/pages/OAuthCallbackPage.tsx
+--- app/persol-main/persol-user/src/pages/OAuthCallbackPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/OAuthCallbackPage.tsx	2026-12-17 05:08:42.832375584 +0000
+@@ -4,14 +4,30 @@
+ import { api, errorMessage } from '../lib/api';
+ import { invalidateCache } from '../lib/cache';
+ 
+-interface UserInfo {
+-  sub: string;
+-  scope: string;
+-  card: { id: string; title: string; company: string; status: string; expiresAt: number | null; expired: boolean };
++interface CardInfo {
++  id?: string;
++  title: string;
++  company: string;
++  status: string;
++  expiresAt?: number | null;
++  expired: boolean;
+ }
+ 
++/** 連携の結果。card:read（カード情報）、card:auth（本人確認の結果）、その他（card:pass・card:message） */
++type UserInfo =
++  | { sub: string; scope: 'card:read'; card: CardInfo & { id: string } }
++  | {
++      sub: string;
++      scope: 'card:auth';
++      auth: { verified: boolean; method: string; verifiedAt: number | null };
++      card: CardInfo;
++    }
++  | { sub: string; scope: 'card:pass' | 'card:message'; card: CardInfo };
++
++const fmtTime = (sec: number | null) => (sec ? new Date(sec * 1000).toLocaleString('ja-JP') : '—');
++
+ /**
+- * 連携の戻り先：認可コードを受け取り、トークンに交換して、カード情報を取得する。
++ * 連携の戻り先：認可コードを受け取り、トークンに交換して、結果を取得する。
+  * state が一致しない場合は、交換せずに止める（なりすまし防止）。
+  */
+ export function OAuthCallbackPage() {
+@@ -67,6 +83,29 @@
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
+ 
++  const cardStatus = (c: CardInfo) => (c.expired ? '期限切れ' : c.status === 'active' ? '有効' : c.status);
++  const rows: { label: string; value: string; mono?: boolean }[] = !result
++    ? []
++    : result.scope === 'card:auth'
++      ? [
++          { label: '本人確認', value: result.auth.verified ? '確認済み' : '確認できません（カードが利用できない状態）' },
++          { label: '確認日時', value: fmtTime(result.auth.verifiedAt) },
++          { label: '発行会社', value: result.card.company || '—' },
++          { label: '連携ID（アプリごと）', value: result.sub, mono: true },
++        ]
++      : result.scope === 'card:read'
++        ? [
++            { label: '認証番号', value: result.card.id, mono: true },
++            { label: '発行会社', value: result.card.company || '—' },
++            { label: '状態', value: cardStatus(result.card) },
++            { label: '連携ID（アプリごと）', value: result.sub, mono: true },
++          ]
++        : [
++            { label: '発行会社', value: result.card.company || '—' },
++            { label: '状態', value: cardStatus(result.card) },
++            { label: '連携ID（アプリごと）', value: result.sub, mono: true },
++          ];
++
+   return (
+     <div className="fixed inset-0 overflow-y-auto bg-m3-surface" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+       <div className="mx-auto flex min-h-full max-w-[520px] flex-col items-center justify-center gap-6 px-6 py-10 text-center">
+@@ -91,25 +130,23 @@
+             <SuccessMark size={104} />
+             <div className="space-y-1">
+               <div className="text-[24px] font-bold">連携が完了しました</div>
+-              <div className="text-[13px] text-m3-onSurfaceVariant">連携アプリがカード情報を取得できる状態です</div>
++              <div className="text-[13px] text-m3-onSurfaceVariant">
++                {result.scope === 'card:auth'
++                  ? '連携アプリが本人確認の結果を取得できる状態です'
++                  : result.scope === 'card:pass'
++                    ? '連携アプリがカードの認証コードを確認できる状態です'
++                    : result.scope === 'card:message'
++                      ? '連携アプリからカード宛てにメッセージを受け取れる状態です'
++                      : '連携アプリがカード情報を取得できる状態です'}
++              </div>
+             </div>
+             <dl className="w-full divide-y divide-m3-outlineVariant/40 overflow-hidden rounded-[24px] border border-m3-outlineVariant/60 bg-m3-surfaceContainerLowest text-left text-[13px] shadow-sm">
+-              <div className="flex justify-between gap-4 px-4 py-3">
+-                <dt className="text-m3-onSurfaceVariant">認証番号</dt>
+-                <dd className="font-mono font-semibold">{result.card.id}</dd>
+-              </div>
+-              <div className="flex justify-between gap-4 px-4 py-3">
+-                <dt className="text-m3-onSurfaceVariant">発行会社</dt>
+-                <dd>{result.card.company || '—'}</dd>
+-              </div>
+-              <div className="flex justify-between gap-4 px-4 py-3">
+-                <dt className="text-m3-onSurfaceVariant">状態</dt>
+-                <dd>{result.card.expired ? '期限切れ' : result.card.status === 'active' ? '有効' : result.card.status}</dd>
+-              </div>
+-              <div className="flex justify-between gap-4 px-4 py-3">
+-                <dt className="text-m3-onSurfaceVariant">連携ID（アプリごと）</dt>
+-                <dd className="font-mono text-[11px]">{result.sub}</dd>
+-              </div>
++              {rows.map((r) => (
++                <div key={r.label} className="flex justify-between gap-4 px-4 py-3">
++                  <dt className="shrink-0 text-m3-onSurfaceVariant">{r.label}</dt>
++                  <dd className={`min-w-0 text-right ${r.mono ? 'font-mono text-[11px] break-all' : 'font-semibold'}`}>{r.value}</dd>
++                </div>
++              ))}
+             </dl>
+             <button
+               type="button"
+diff -ruN app/persol-main/persol-user/src/pages/RegisterPage.tsx pkg/persol-main/persol-user/src/pages/RegisterPage.tsx
+--- app/persol-main/persol-user/src/pages/RegisterPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/RegisterPage.tsx	2026-12-17 05:08:42.832401561 +0000
+@@ -1,100 +1,74 @@
+ import { useEffect, useRef, useState } from 'react';
+-import { useNavigate } from 'react-router-dom';
+-import { AlertDialog } from '../components/common/AlertDialog';
++import { useNavigate, useSearchParams } from 'react-router-dom';
+ import { PinSetupStep } from '../components/register/PinSetupStep';
+-import { ScanStep } from '../components/register/ScanStep';
+ import { useFeedback } from '../hooks/useFeedback';
+ import { api, errorMessage } from '../lib/api';
++import { clearPendingClaim, extractClaimCode, getPendingClaim } from '../lib/claim';
+ import { fmtDate } from '../lib/format';
+-import { parseCardQr } from '../lib/passParser';
+ import { notify } from '../lib/snackbar';
+ import { syncCards } from '../lib/sync';
+ import { useAppStore } from '../store/AppContext';
+ import type { ServerCard } from '../types';
+ 
+-function StepChips({ step }: { step: 'scan' | 'pin' }) {
+-  const chip = (active: boolean) =>
+-    `inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition ${
+-      active ? 'bg-m3-primary text-m3-onPrimary' : 'bg-m3-surfaceContainer text-m3-onSurfaceVariant'
+-    }`;
+-  return (
+-    <div className="flex items-center justify-center gap-2">
+-      <span className={chip(step === 'scan')}>
+-        <i className="fa-solid fa-qrcode" />
+-        1. QR読取
+-      </span>
+-      <span className="h-[1.5px] w-4 bg-m3-outlineVariant" />
+-      <span className={chip(step === 'pin')}>
+-        <i className="fa-solid fa-key" />
+-        2. PIN設定
+-      </span>
+-    </div>
+-  );
+-}
+-
+-/** QRを読み取って、自分のカードをウォレットに登録する */
++/**
++ * 登録コード（管理者から外部アプリ・メールなどで届いたもの）で、自分のカードをウォレットに登録する。
++ * 登録URLから開いた時は、コードを入れて自動で登録する。
++ */
+ export function RegisterPage() {
+   const { state, dispatch } = useAppStore();
+   const feedback = useFeedback();
+   const navigate = useNavigate();
+-  const [step, setStep] = useState<'scan' | 'pin'>('scan');
++  const [params] = useSearchParams();
++  const [input, setInput] = useState(() => params.get('code') ?? getPendingClaim() ?? '');
+   const [added, setAdded] = useState<ServerCard | null>(null);
+-  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+-  const [duplicateOpen, setDuplicateOpen] = useState(false);
+-  const lastInvalid = useRef<string | null>(null);
+-  const busy = useRef(false);
+-
+-  // 登録が済んだら、PIN設定の画面へ（PINが既にあれば、そのままホームへ）
+-  useEffect(() => {
+-    if (!added || added.hasPin) return;
+-    setStep('pin');
+-  }, [added]);
+-
+-  const handleRaw = (raw: string): boolean => {
+-    if (busy.current || added || duplicateOpen) return false;
+-
+-    const token = parseCardQr(raw);
+-    if (!token) {
+-      if (lastInvalid.current !== raw) {
+-        lastInvalid.current = raw;
+-        feedback('err');
+-        notify('対応していないQRコードです', 'err');
+-      }
+-      return false;
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState<string | null>(null);
++  const autoStarted = useRef(false);
++
++  const claim = async (raw: string) => {
++    const code = extractClaimCode(raw);
++    if (!code) {
++      feedback('err');
++      setError('登録コードの形式が正しくありません（CLM-で始まるコード、または登録URLを入力してください）');
++      return;
+     }
+-
+-    busy.current = true;
+-    void (async () => {
+-      try {
+-        const r = await api<{ card: ServerCard }>('POST', '/api/cards/claim', { qr: token });
+-        if (state.cards.some((c) => c.id === r.card.id)) {
+-          feedback('err');
+-          setDuplicateId(r.card.id);
+-          setDuplicateOpen(true);
+-          return;
+-        }
+-        feedback('scan');
+-        setAdded(r.card);
+-        await syncCards(dispatch);
+-        if (r.card.hasPin) {
+-          notify('カードを登録しました', 'ok');
+-          navigate('/home', { replace: true });
+-        }
+-      } catch (e) {
++    setBusy(true);
++    setError(null);
++    try {
++      const r = await api<{ card: ServerCard }>('POST', '/api/cards/claim', { code });
++      if (state.cards.some((c) => c.id === r.card.id)) {
+         feedback('err');
+-        notify(errorMessage(e), 'err');
+-      } finally {
+-        busy.current = false;
++        setError(`「${r.card.id}」は既にこの端末に登録されています`);
++        return;
+       }
+-    })();
+-    return false;
++      feedback('scan');
++      setInput('');
++      await syncCards(dispatch);
++      if (r.card.hasPin) {
++        notify('カードを登録しました', 'ok');
++        navigate('/home', { replace: true });
++        return;
++      }
++      // PIN が未設定なら、続けて PIN を決めてもらう
++      setAdded(r.card);
++    } catch (e) {
++      feedback('err');
++      setError(errorMessage(e));
++    } finally {
++      setBusy(false);
++    }
+   };
+ 
+-  const reset = () => {
+-    setAdded(null);
+-    setStep('scan');
+-    lastInvalid.current = null;
+-  };
++  // 登録URLから開いた場合は、一度だけ自動で登録する
++  useEffect(() => {
++    if (autoStarted.current) return;
++    autoStarted.current = true;
++    const code = params.get('code') ?? getPendingClaim();
++    clearPendingClaim();
++    if (code) void claim(code);
++    // 初回だけ実行する
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, []);
+ 
+   const setPin = async (pin: string) => {
+     if (!added) return;
+@@ -104,42 +78,72 @@
+     navigate('/home', { replace: true });
+   };
+ 
++  if (added) {
++    return (
++      <PinSetupStep
++        summary={
++          <>
++            <div className="truncate text-[14px] font-bold text-m3-onSurface">{added.id}</div>
++            <div className="truncate text-[11px] text-m3-onSurfaceVariant">
++              {added.design.title ?? 'カード'} · 有効期限 {added.expiresAt == null ? '指定なし' : fmtDate(added.expiresAt)}
++            </div>
++          </>
++        }
++        onSubmit={setPin}
++        onBack={() => navigate('/home', { replace: true })}
++      />
++    );
++  }
++
+   return (
+-    <>
+-      <div className="flex flex-1 flex-col gap-3">
+-        <StepChips step={step} />
+-        {step === 'scan' || !added ? (
+-          <ScanStep scanning={added === null && !duplicateOpen} done={added !== null} onRaw={handleRaw} />
+-        ) : (
+-          <PinSetupStep
+-            summary={
+-              <>
+-                <div className="truncate text-[14px] font-bold text-m3-onSurface">{added.id}</div>
+-                <div className="truncate text-[11px] text-m3-onSurfaceVariant">
+-                  {added.design.title ?? 'カード'} · 有効期限 {added.expiresAt == null ? '指定なし' : fmtDate(added.expiresAt)}
+-                </div>
+-              </>
+-            }
+-            onSubmit={setPin}
+-            onBack={reset}
+-          />
+-        )}
++    <div className="flex flex-1 flex-col gap-5">
++      <div className="space-y-1.5 pt-1">
++        <div className="text-[20px] font-bold tracking-tight text-m3-onSurface">カードを登録</div>
++        <div className="text-[12px] leading-relaxed text-m3-onSurfaceVariant">
++          管理者から届いた登録コード（CLM-で始まる文字列）か、登録URLを入力してください。
++          メールやメッセージで受け取ったURLを開けば、自動で登録されます。
++        </div>
+       </div>
+ 
+-      <AlertDialog
+-        open={duplicateOpen}
+-        icon="fa-solid fa-triangle-exclamation"
+-        title="登録済みのカードです"
+-        confirmLabel="OK"
+-        onConfirm={() => {
+-          setDuplicateOpen(false);
+-          busy.current = false;
++      <form
++        className="space-y-3"
++        onSubmit={(e) => {
++          e.preventDefault();
++          if (!busy) void claim(input);
+         }}
+       >
+-        「{duplicateId}」は既にこの端末に登録されています。
+-        <br />
+-        同じカードは重ねて登録できません。
+-      </AlertDialog>
+-    </>
++        <label className="block">
++          <span className="mb-1.5 block px-1 text-[12px] font-semibold text-m3-onSurfaceVariant">登録コード / 登録URL</span>
++          <input
++            value={input}
++            onChange={(e) => {
++              setInput(e.target.value);
++              setError(null);
++            }}
++            placeholder="CLM-XXXX-XXXX-XXXX-XXXX"
++            autoCapitalize="characters"
++            autoComplete="off"
++            autoCorrect="off"
++            spellCheck={false}
++            disabled={busy}
++            className="w-full rounded-[20px] border border-m3-outlineVariant/60 bg-m3-surfaceContainerLowest px-4 py-3.5 font-mono text-[14px] tracking-wide text-m3-onSurface outline-none focus:border-m3-primary"
++          />
++        </label>
++
++        {error && <p className="px-1 text-[12px] font-medium text-m3-error">{error}</p>}
++
++        <button
++          type="submit"
++          disabled={busy || !input.trim()}
++          className="m3-ripple-host w-full rounded-full bg-m3-primary py-3.5 text-[14px] font-semibold text-m3-onPrimary shadow-md disabled:opacity-50"
++        >
++          {busy ? '登録中…' : 'カードを登録'}
++        </button>
++      </form>
++
++      <p className="px-1 text-center text-[11px] leading-relaxed text-m3-onSurfaceVariant">
++        登録したカードは、PINを設定するまで本人認証に使えません。
++      </p>
++    </div>
+   );
+ }
+diff -ruN app/persol-main/persol-user/src/pages/SignupPage.tsx pkg/persol-main/persol-user/src/pages/SignupPage.tsx
+--- app/persol-main/persol-user/src/pages/SignupPage.tsx	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/pages/SignupPage.tsx	2026-12-17 05:08:42.832384517 +0000
+@@ -2,6 +2,7 @@
+ import { Link, useNavigate } from 'react-router-dom';
+ import { AuthShell, Field } from '../components/auth/AuthShell';
+ import { api, errorMessage, setToken } from '../lib/api';
++import { getPendingClaim } from '../lib/claim';
+ import { syncCards } from '../lib/sync';
+ import { setOnboarded } from '../lib/storage';
+ import { useAppStore } from '../store/AppContext';
+@@ -29,7 +30,7 @@
+       setToken(r.token);
+       setOnboarded();
+       await syncCards(dispatch);
+-      navigate('/home', { replace: true });
++      navigate(getPendingClaim() ? '/register' : '/home', { replace: true });
+     } catch (err) {
+       setError(errorMessage(err));
+     } finally {
+diff -ruN app/persol-main/persol-user/src/types/index.ts pkg/persol-main/persol-user/src/types/index.ts
+--- app/persol-main/persol-user/src/types/index.ts	2026-12-17 03:36:28.000000000 +0000
++++ pkg/persol-main/persol-user/src/types/index.ts	2026-12-17 05:08:42.833011909 +0000
+@@ -58,6 +58,29 @@
+   cardId: string;
+   appName: string;
+   developer: string | null;
+-  scopes: string;
++  scope: string;
+   createdAt: number;
+ }
++
++/** カードの認証コード（認証許可証用の6桁。periodSeconds ごとに変わる） */
++export interface PassCode {
++  code: string;
++  expiresAt: number;
++  periodSeconds: number;
++}
++
++/** 受信箱のメッセージ（外部アプリからカード宛てに届いたもの） */
++export interface Message {
++  id: string;
++  cardId: string;
++  appName: string;
++  kind: 'text' | 'auth_code';
++  title: string;
++  body: string;
++  /** 認証コード（kind が auth_code で、有効期限内のときだけ入る） */
++  code: string | null;
++  expiresAt: number | null;
++  createdAt: number;
++  readAt: number | null;
++  expired: boolean;
++}
