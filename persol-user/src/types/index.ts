@@ -61,3 +61,26 @@ export interface Consent {
   scope: string;
   createdAt: number;
 }
+
+/** カードの認証コード（認証許可証用の6桁。periodSeconds ごとに変わる） */
+export interface PassCode {
+  code: string;
+  expiresAt: number;
+  periodSeconds: number;
+}
+
+/** 受信箱のメッセージ（外部アプリからカード宛てに届いたもの） */
+export interface Message {
+  id: string;
+  cardId: string;
+  appName: string;
+  kind: 'text' | 'auth_code';
+  title: string;
+  body: string;
+  /** 認証コード（kind が auth_code で、有効期限内のときだけ入る） */
+  code: string | null;
+  expiresAt: number | null;
+  createdAt: number;
+  readAt: number | null;
+  expired: boolean;
+}

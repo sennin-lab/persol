@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BottomSheet } from '../common/BottomSheet';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { PassCodePanel } from './PassCodePanel';
 import { PinChangeFlow } from './PinChangeFlow';
 import { cardStateLabel } from './CardListItem';
 import { useFeedback } from '../../hooks/useFeedback';
@@ -107,6 +108,8 @@ export function CardInfoSheet({ card, open, onClose, initialMode = 'info' }: Car
                 </div>
               ))}
             </dl>
+
+            <PassCodePanel cardId={card.id} enabled={open && card.hasPin} />
 
             {error && <p className="text-[12px] font-medium text-m3-error">{error}</p>}
 

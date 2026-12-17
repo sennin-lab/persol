@@ -11,6 +11,8 @@ import type { Consent } from '../../types';
 const SCOPE_NAME: Record<string, string> = {
   'card:read': 'カード情報',
   'card:auth': '本人確認',
+  'card:pass': '認証許可証',
+  'card:message': 'メッセージ',
 };
 
 /** 外部連携（許可したアプリ）の一覧と取り消し */

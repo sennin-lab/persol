@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CardListItem, cardStateLabel } from '../components/card/CardListItem';
+import { MessageInbox } from '../components/auth/MessageInbox';
 import { PinPad } from '../components/pin/PinPad';
 import { PinSetupStep } from '../components/register/PinSetupStep';
 import { SuccessMark } from '../components/common/SuccessMark';
@@ -211,6 +212,7 @@ export function AuthPage() {
           />
         ))}
       </div>
+      <MessageInbox />
     </div>
   );
 }

@@ -12,16 +12,25 @@ interface Client {
   scopes: string[];
 }
 
-type Scope = 'card:read' | 'card:auth';
+type Scope = 'card:read' | 'card:auth' | 'card:pass' | 'card:message';
 
 /** 連携の種類の説明（登録画面・一覧で使う） */
 const SCOPE_LABEL: Record<Scope, string> = {
   'card:read': 'カード情報の読み取り（card:read）',
   'card:auth': '本人確認（card:auth）',
+  'card:pass': '認証許可証の確認（card:pass）',
+  'card:message': 'カード宛てのメッセージ送信（card:message）',
 };
 const SCOPE_SHORT: Record<string, string> = {
   'card:read': 'カード情報',
   'card:auth': '本人確認',
+  'card:pass': '認証許可証',
+  'card:message': 'メッセージ',
+};
+const PIN_SCOPE_NOTE: Partial<Record<Scope, string>> = {
+  'card:auth': '本人確認は、利用者がカードのPINを入力して同意した時だけ行われます。アプリにはPINやカード番号は渡りません。',
+  'card:pass': '認証許可証は、利用者がPINで同意した時だけ使えます。アプリは6桁のコードを確認できますが、カード番号は受け取りません。',
+  'card:message': 'メッセージは、このアプリに同意したカード宛てにだけ送れます（10分で20件まで）。PINは不要です。',
 };
 
 interface Created {
@@ -126,11 +135,13 @@ export function OAuthClientsPage() {
                   <span>{SCOPE_LABEL[s]}</span>
                 </label>
               ))}
-              {scopes.includes('card:auth') && (
-                <span className="small muted">
-                  本人確認は、利用者がカードのPINを入力して同意した時だけ行われます。アプリにはPINやカード番号は渡りません。
-                </span>
-              )}
+              {(Object.keys(PIN_SCOPE_NOTE) as Scope[])
+                .filter((s) => scopes.includes(s))
+                .map((s) => (
+                  <span key={s} className="small muted">
+                    {PIN_SCOPE_NOTE[s]}
+                  </span>
+                ))}
             </div>
           </div>
           <label className="span2">

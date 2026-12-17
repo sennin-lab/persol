@@ -19,8 +19,23 @@ interface RequestInfo {
   cards: RequestCard[];
 }
 
+/** PIN での本人確認が必要な種類（同意の前に PIN を入力する） */
+const PIN_SCOPES = ['card:auth', 'card:pass'];
+
 /** 連携の種類ごとの説明（同意画面に表示する） */
 const SCOPE_TEXT: Record<string, { question: string; share: string; button: string }> = {
+  'card:pass': {
+    question: 'persolのカードの認証コードで、本人のカードかを確認することを許可しますか?',
+    share:
+      'PINで本人確認をした上で、このカードの認証コード（6桁・30秒ごとに変わる）を連携アプリが確認できるようにします。PINやカード番号は渡しません。',
+    button: 'PINで本人確認して許可',
+  },
+  'card:message': {
+    question: 'このカード宛てにメッセージを送ることを許可しますか?',
+    share:
+      '連携アプリが、このカードにメッセージ（認証コードなど）を送れるようにします。届いたメッセージは「認証」画面の受信メッセージで確認できます。',
+    button: '許可する',
+  },
   'card:read': {
     question: 'persolのカードの情報を共有することを許可しますか?',
     share: 'カードの情報（認証番号・発行会社・有効期限・状態）を読み取ります。PINや本人を特定する情報は共有しません。',
@@ -36,7 +51,7 @@ const SCOPE_TEXT: Record<string, { question: string; share: string; button: stri
 
 /** 選んだカードで、この連携を使えるか（本人認証はPIN設定済みで一時停止していないこと） */
 const usable = (c: RequestCard, scope: string) =>
-  c.status === 'active' && !c.expired && (scope !== 'card:auth' || (c.hasPin && !c.paused));
+  c.status === 'active' && !c.expired && (!PIN_SCOPES.includes(scope) || (c.hasPin && !c.paused));
 
 /** 外部アプリからの同意画面（認可コードを発行して、戻り先へ返す） */
 export function OAuthAuthorizePage() {
@@ -116,7 +131,7 @@ export function OAuthAuthorizePage() {
 
   const decide = (approve: boolean) => {
     if (!approve) return void submit(false);
-    if (info?.scope === 'card:auth') {
+    if (info && PIN_SCOPES.includes(info.scope)) {
       setPin('');
       setPinError(null);
       setPinStep(true);
@@ -213,7 +228,7 @@ export function OAuthAuthorizePage() {
             <div className="space-y-2.5">
               {info.cards.length === 0 && (
                 <div className="text-[13px] text-m3-onSurfaceVariant">
-                  {info.scope === 'card:auth'
+                  {PIN_SCOPES.includes(info.scope)
                     ? '本人確認に使えるカードがありません（PINの設定と有効なカードが必要です）'
                     : '共有できるカードがありません'}
                 </div>

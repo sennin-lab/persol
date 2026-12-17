@@ -13,7 +13,7 @@ interface CardInfo {
   expired: boolean;
 }
 
-/** 連携の結果：card:read（カード情報）または card:auth（本人確認の結果） */
+/** 連携の結果。card:read（カード情報）、card:auth（本人確認の結果）、その他（card:pass・card:message） */
 type UserInfo =
   | { sub: string; scope: 'card:read'; card: CardInfo & { id: string } }
   | {
@@ -21,7 +21,8 @@ type UserInfo =
       scope: 'card:auth';
       auth: { verified: boolean; method: string; verifiedAt: number | null };
       card: CardInfo;
-    };
+    }
+  | { sub: string; scope: 'card:pass' | 'card:message'; card: CardInfo };
 
 const fmtTime = (sec: number | null) => (sec ? new Date(sec * 1000).toLocaleString('ja-JP') : '—');
 
@@ -82,6 +83,7 @@ export function OAuthCallbackPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const cardStatus = (c: CardInfo) => (c.expired ? '期限切れ' : c.status === 'active' ? '有効' : c.status);
   const rows: { label: string; value: string; mono?: boolean }[] = !result
     ? []
     : result.scope === 'card:auth'
@@ -91,12 +93,18 @@ export function OAuthCallbackPage() {
           { label: '発行会社', value: result.card.company || '—' },
           { label: '連携ID（アプリごと）', value: result.sub, mono: true },
         ]
-      : [
-          { label: '認証番号', value: result.card.id, mono: true },
-          { label: '発行会社', value: result.card.company || '—' },
-          { label: '状態', value: result.card.expired ? '期限切れ' : result.card.status === 'active' ? '有効' : result.card.status },
-          { label: '連携ID（アプリごと）', value: result.sub, mono: true },
-        ];
+      : result.scope === 'card:read'
+        ? [
+            { label: '認証番号', value: result.card.id, mono: true },
+            { label: '発行会社', value: result.card.company || '—' },
+            { label: '状態', value: cardStatus(result.card) },
+            { label: '連携ID（アプリごと）', value: result.sub, mono: true },
+          ]
+        : [
+            { label: '発行会社', value: result.card.company || '—' },
+            { label: '状態', value: cardStatus(result.card) },
+            { label: '連携ID（アプリごと）', value: result.sub, mono: true },
+          ];
 
   return (
     <div className="fixed inset-0 overflow-y-auto bg-m3-surface" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
@@ -125,7 +133,11 @@ export function OAuthCallbackPage() {
               <div className="text-[13px] text-m3-onSurfaceVariant">
                 {result.scope === 'card:auth'
                   ? '連携アプリが本人確認の結果を取得できる状態です'
-                  : '連携アプリがカード情報を取得できる状態です'}
+                  : result.scope === 'card:pass'
+                    ? '連携アプリがカードの認証コードを確認できる状態です'
+                    : result.scope === 'card:message'
+                      ? '連携アプリからカード宛てにメッセージを受け取れる状態です'
+                      : '連携アプリがカード情報を取得できる状態です'}
               </div>
             </div>
             <dl className="w-full divide-y divide-m3-outlineVariant/40 overflow-hidden rounded-[24px] border border-m3-outlineVariant/60 bg-m3-surfaceContainerLowest text-left text-[13px] shadow-sm">
