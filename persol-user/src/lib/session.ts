@@ -1,5 +1,6 @@
 import { api, clearToken, getToken, setToken } from './api';
 import { clearCardCache } from './storage';
+import { clearAllCaches } from './cache';
 
 export const isLoggedIn = (): boolean => getToken() !== null;
 
@@ -12,6 +13,7 @@ export async function logout(): Promise<void> {
   }
   clearToken();
   clearCardCache();
+  clearAllCaches();
 }
 
 export function saveSession(token: string): void {

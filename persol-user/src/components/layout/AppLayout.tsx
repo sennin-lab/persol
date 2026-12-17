@@ -40,16 +40,13 @@ export function AppLayout() {
   // オンラインの間は、カードを定期的にサーバーから取り直す
   useEffect(() => {
     if (!online) return;
-    void syncCards(dispatch);
-    const timer = window.setInterval(() => void syncCards(dispatch), 60_000);
+    // 期限内の保存済みデータがあれば、サーバーには問い合わせない
+    void syncCards(dispatch, { force: false });
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void syncCards(dispatch);
+      if (document.visibilityState === 'visible') void syncCards(dispatch, { force: false });
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [online, dispatch]);
 
   // オフラインから復帰したら知らせる

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useFeedback } from '../../hooks/useFeedback';
+import { cachedFetch, invalidateCache } from '../../lib/cache';
 import { api, errorMessage } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
 import { notify } from '../../lib/snackbar';
@@ -15,7 +16,9 @@ export function ExternalLinks() {
 
   const load = async () => {
     try {
-      const r = await api<{ consents: Consent[] }>('GET', '/api/consents');
+      const r = await cachedFetch<{ consents: Consent[] }>('consents', 5 * 60 * 1000, () =>
+        api<{ consents: Consent[] }>('GET', '/api/consents'),
+      );
       setConsents(r.consents);
       setError(null);
     } catch (e) {
@@ -32,6 +35,7 @@ export function ExternalLinks() {
     if (!target) return;
     try {
       await api('DELETE', `/api/consents/${target.id}`);
+      invalidateCache('consents');
       feedback('tap');
       notify('連携を取り消しました', 'ok');
       await load();

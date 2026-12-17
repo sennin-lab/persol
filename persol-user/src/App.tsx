@@ -1,7 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { LiquidBackdrop } from './components/common/LiquidBackdrop';
-import { ServerActivity } from './components/common/ServerActivity';
 import { AppLayout } from './components/layout/AppLayout';
 import { isLoggedIn } from './lib/session';
 import { isOnboarded } from './lib/storage';
@@ -44,7 +43,6 @@ export default function App() {
   return (
     <>
       <ThemeSync />
-      <ServerActivity />
       <Routes>
         <Route path="/welcome" element={<PublicOnly><WelcomePage /></PublicOnly>} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />

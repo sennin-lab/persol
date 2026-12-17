@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SuccessMark } from '../components/common/SuccessMark';
 import { api, errorMessage } from '../lib/api';
+import { invalidateCache } from '../lib/cache';
 
 interface UserInfo {
   sub: string;
@@ -56,6 +57,7 @@ export function OAuthCallbackPage() {
           code_verifier: saved.verifier,
         });
         const info = await api<UserInfo>('GET', '/oauth/userinfo', undefined, { accessToken: tok.access_token });
+        invalidateCache('consents');
         setResult(info);
       } catch (e) {
         setError(errorMessage(e));

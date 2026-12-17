@@ -5,6 +5,9 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { api, errorMessage } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { logout } from '../lib/session';
+import { cachedFetch, invalidateCache } from '../lib/cache';
+
+const ME_TTL_MS = 10 * 60 * 1000;
 import { notify } from '../lib/snackbar';
 import type { UserProfile } from '../types';
 
@@ -19,7 +22,7 @@ export function AccountPage() {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
-    api<{ user: UserProfile }>('GET', '/api/auth/me')
+    cachedFetch<{ user: UserProfile }>('me', ME_TTL_MS, () => api<{ user: UserProfile }>('GET', '/api/auth/me'))
       .then((r) => setProfile(r.user))
       .catch((e) => setError(errorMessage(e)));
   }, []);
@@ -37,6 +40,7 @@ export function AccountPage() {
       setCurrent('');
       setNext('');
       setNext2('');
+      invalidateCache('me');
       notify('パスワードを変更しました（ほかの端末のログインは取り消しました）', 'ok');
     } catch (err) {
       setError(errorMessage(err));

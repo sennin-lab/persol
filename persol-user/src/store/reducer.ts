@@ -25,7 +25,7 @@ export function createInitialState(): AppState {
     cards,
     activeCardId: cards[0]?.key ?? null,
     settings: loadSettings(),
-    cardsLoaded: false,
+    cardsLoaded: cards.length > 0,
   };
 }
 

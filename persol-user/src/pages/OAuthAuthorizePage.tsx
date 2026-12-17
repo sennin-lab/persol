@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
+import { invalidateCache } from '../lib/cache';
 
 interface RequestCard {
   id: string;
@@ -55,6 +56,8 @@ export function OAuthAuthorizePage() {
         cardId: selected ?? undefined,
         approve,
       });
+      // 連携の一覧は次に開いた時に取り直す
+      invalidateCache('consents');
       // 戻り先（連携アプリ）へ移動する
       window.location.assign(r.redirect);
     } catch (e) {

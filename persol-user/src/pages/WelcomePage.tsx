@@ -30,7 +30,7 @@ export function WelcomePage() {
       <div
         className="absolute left-1/2 top-1/2 flex flex-col items-center whitespace-nowrap"
         style={{
-          transform: `translate(calc(-50% + ${named ? -8 : 0}px), calc(-50% + ${moved ? 14 : 0}vh))`,
+          transform: `translate(calc(-50% + ${named ? -8 : 0}px), calc(-50% + ${moved ? -8 : 0}vh))`,
           transition: 'transform 0.9s var(--m3-motion-emphasized)',
         }}
       >

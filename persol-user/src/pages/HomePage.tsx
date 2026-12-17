@@ -119,20 +119,40 @@ export function HomePage() {
           </button>
         </div>
 
-        {showIndicator && (
-          <>
-            <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
-              {state.cards.map((c, i) => (
-                <span
-                  key={c.key}
-                  className={`h-1.5 rounded-full transition-all duration-200 ${
-                    i === index ? 'w-5 bg-m3-primary' : 'w-1.5 bg-m3-outlineVariant'
-                  }`}
-                />
-              ))}
-            </div>
-            <p className="text-center text-[11px] text-m3-onSurfaceVariant">左右にスワイプして切り替え</p>
-          </>
+        {count > 1 && (
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              aria-label="前のカード"
+              onClick={() => select((index - 1 + count) % count, 'prev')}
+              className="m3-ripple-host flex h-10 w-10 items-center justify-center rounded-full bg-m3-surfaceContainerLow text-m3-onSurface hover:bg-m3-surfaceContainer"
+            >
+              <i className="fa-solid fa-chevron-left" />
+            </button>
+            {showIndicator && (
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                {state.cards.map((c, i) => (
+                  <span
+                    key={c.key}
+                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                      i === index ? 'w-5 bg-m3-primary' : 'w-1.5 bg-m3-outlineVariant'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              aria-label="次のカード"
+              onClick={() => select((index + 1) % count, 'next')}
+              className="m3-ripple-host flex h-10 w-10 items-center justify-center rounded-full bg-m3-surfaceContainerLow text-m3-onSurface hover:bg-m3-surfaceContainer"
+            >
+              <i className="fa-solid fa-chevron-right" />
+            </button>
+          </div>
+        )}
+        {showIndicator && count > 1 && (
+          <p className="text-center text-[11px] text-m3-onSurfaceVariant">左右にスワイプ、または矢印で切り替え</p>
         )}
       </div>
 
