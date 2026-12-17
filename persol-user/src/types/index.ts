@@ -58,6 +58,6 @@ export interface Consent {
   cardId: string;
   appName: string;
   developer: string | null;
-  scopes: string;
+  scope: string;
   createdAt: number;
 }

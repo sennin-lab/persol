@@ -1,7 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { LiquidBackdrop } from './components/common/LiquidBackdrop';
 import { AppLayout } from './components/layout/AppLayout';
+import { savePendingClaim } from './lib/claim';
 import { isLoggedIn } from './lib/session';
 import { isOnboarded } from './lib/storage';
 import { useAppStore } from './store/AppContext';
@@ -18,7 +19,11 @@ import { WelcomePage } from './pages/WelcomePage';
 
 /** ログインしていなければ、導入画面かログイン画面へ送る */
 function RequireLogin() {
+  const location = useLocation();
   if (isLoggedIn()) return <Outlet />;
+  // 登録URLから開いた時は、ログイン後に続けて登録できるようコードを覚えておく
+  const code = new URLSearchParams(location.search).get('code');
+  if (location.pathname === '/register' && code) savePendingClaim(code);
   return <Navigate to={isOnboarded() ? '/login' : '/welcome'} replace />;
 }
 

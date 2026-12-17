@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthShell, Field } from '../components/auth/AuthShell';
 import { api, errorMessage, setToken } from '../lib/api';
+import { getPendingClaim } from '../lib/claim';
 import { syncCards } from '../lib/sync';
 import { setOnboarded } from '../lib/storage';
 import { useAppStore } from '../store/AppContext';
@@ -23,7 +24,7 @@ export function LoginPage() {
       setToken(r.token);
       setOnboarded();
       await syncCards(dispatch);
-      navigate('/home', { replace: true });
+      navigate(getPendingClaim() ? '/register' : '/home', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

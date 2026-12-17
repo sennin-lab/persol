@@ -152,7 +152,7 @@ export function CardInfoSheet({ card, open, onClose, initialMode = 'info' }: Car
       >
         「{card.id}」をこの端末のウォレットから外します。
         <br />
-        QRを読み取れば、いつでも戻せます。
+        登録コードがあれば、いつでも戻せます。
       </ConfirmDialog>
     </>
   );

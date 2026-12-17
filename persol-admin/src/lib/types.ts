@@ -72,4 +72,7 @@ export interface AdminCard {
   failedAttempts: number;
   lockedUntil: number | null;
   userPaused: number;
+  /** 1 なら利用者のウォレットに入っていない（登録コードでの登録待ち、または削除済み） */
+  userHidden?: number;
+  claimExpiresAt?: number | null;
 }

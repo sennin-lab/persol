@@ -58,8 +58,8 @@ export function HomePage() {
             onClick={() => navigate('/register')}
             className="m3-ripple-host rounded-full bg-m3-primary px-6 py-2.5 text-[13px] font-semibold text-m3-onPrimary"
           >
-            <i className="fa-solid fa-qrcode mr-1.5" />
-            QRで登録
+            <i className="fa-solid fa-key mr-1.5" />
+            カードを登録
           </button>
         )}
       </div>

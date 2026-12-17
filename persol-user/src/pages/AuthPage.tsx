@@ -34,7 +34,7 @@ export function AuthPage() {
         <div className="text-[15px] font-semibold text-m3-onSurface">
           {state.cardsLoaded ? 'ウォレットにカードがありません' : '読み込み中…'}
         </div>
-        <div className="text-[12px] text-m3-onSurfaceVariant">認証するには、先にカードをQRで登録してください。</div>
+        <div className="text-[12px] text-m3-onSurfaceVariant">認証するには、先にカードを登録してください（登録コードが必要です）。</div>
       </div>
     );
   }

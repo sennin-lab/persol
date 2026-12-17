@@ -9,7 +9,20 @@ interface Client {
   revoked: number;
   createdAt: number;
   confidential: number;
+  scopes: string[];
 }
+
+type Scope = 'card:read' | 'card:auth';
+
+/** 連携の種類の説明（登録画面・一覧で使う） */
+const SCOPE_LABEL: Record<Scope, string> = {
+  'card:read': 'カード情報の読み取り（card:read）',
+  'card:auth': '本人確認（card:auth）',
+};
+const SCOPE_SHORT: Record<string, string> = {
+  'card:read': 'カード情報',
+  'card:auth': '本人確認',
+};
 
 interface Created {
   clientId: string;
@@ -25,6 +38,7 @@ export function OAuthClientsPage() {
   const [developer, setDeveloper] = useState('');
   const [uris, setUris] = useState('');
   const [confidential, setConfidential] = useState(true);
+  const [scopes, setScopes] = useState<Scope[]>(['card:read']);
   const [created, setCreated] = useState<Created | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +55,10 @@ export function OAuthClientsPage() {
     void load();
   }, []);
 
+  const toggleScope = (s: Scope) => {
+    setScopes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  };
+
   const create = async () => {
     setError(null);
     setCreated(null);
@@ -54,11 +72,13 @@ export function OAuthClientsPage() {
         developer: developer || undefined,
         redirectUris,
         confidential,
+        scopes,
       });
       setCreated(r);
       setName('');
       setDeveloper('');
       setUris('');
+      setScopes(['card:read']);
       await load();
     } catch (e) {
       setError(errorMessage(e));
@@ -95,6 +115,24 @@ export function OAuthClientsPage() {
             戻り先（1行に1つ。https、またはlocalhostのhttp）
             <textarea rows={3} value={uris} onChange={(e) => setUris(e.target.value)} placeholder="https://example.com/callback" />
           </label>
+          <div className="span2">
+            <div className="small muted" style={{ marginBottom: 6 }}>
+              この連携アプリにできること（複数選べます）
+            </div>
+            <div className="stack" style={{ gap: 6 }}>
+              {(Object.keys(SCOPE_LABEL) as Scope[]).map((s) => (
+                <label key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <input type="checkbox" checked={scopes.includes(s)} onChange={() => toggleScope(s)} />
+                  <span>{SCOPE_LABEL[s]}</span>
+                </label>
+              ))}
+              {scopes.includes('card:auth') && (
+                <span className="small muted">
+                  本人確認は、利用者がカードのPINを入力して同意した時だけ行われます。アプリにはPINやカード番号は渡りません。
+                </span>
+              )}
+            </div>
+          </div>
           <label className="span2">
             <span className="row">
               <input type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} />
@@ -103,7 +141,7 @@ export function OAuthClientsPage() {
           </label>
         </div>
         <div className="row">
-          <button onClick={create} disabled={!name.trim() || !uris.trim()}>
+          <button onClick={create} disabled={!name.trim() || !uris.trim() || scopes.length === 0}>
             登録する
           </button>
         </div>
@@ -133,6 +171,8 @@ export function OAuthClientsPage() {
                 <div className="muted small">
                   {c.developer ? `開発者：${c.developer} ・ ` : ''}
                   {c.confidential ? '機密' : '公開（PKCE）'}
+                  {' ・ '}
+                  {c.scopes.map((x) => SCOPE_SHORT[x] ?? x).join(' / ')}
                 </div>
                 <div className="small">
                   <code>{c.clientId}</code>

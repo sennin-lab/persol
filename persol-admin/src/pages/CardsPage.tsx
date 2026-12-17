@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ClaimShare } from './IssuePage';
 import { api, errorMessage } from '../lib/api';
 import { fmtDate } from '../lib/time';
 import type { AdminCard } from '../lib/types';
@@ -12,6 +13,8 @@ const STATUS_LABEL: Record<AdminCard['status'], string> = {
 export function CardsPage() {
   const [cards, setCards] = useState<AdminCard[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // 登録コードを作り直した直後の表示
+  const [reissued, setReissued] = useState<{ cardId: string; code: string; expiresAt: number } | null>(null);
 
   const load = async () => {
     try {
@@ -35,6 +38,16 @@ export function CardsPage() {
     }
   };
 
+  const reissue = async (id: string) => {
+    if (!window.confirm('登録コードを作り直しますか？ 古いコードはすぐ使えなくなります。')) return;
+    try {
+      const r = await api<{ claim: { code: string; expiresAt: number } }>('POST', `/api/admin/cards/${id}/claim-code`, { claimDays: 7 });
+      setReissued({ cardId: id, code: r.claim.code, expiresAt: r.claim.expiresAt });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
   const setStatus = async (id: string, status: AdminCard['status']) => {
     if (status === 'revoked' && !window.confirm('このカードを失効させますか？')) return;
     try {
@@ -49,6 +62,12 @@ export function CardsPage() {
     <section className="panel">
       <h2>発行済みカード</h2>
       {error && <p className="error">{error}</p>}
+      {reissued && (
+        <div style={{ marginTop: 12 }}>
+          <p className="small muted">{reissued.cardId} の新しい登録コードです。</p>
+          <ClaimShare code={reissued.code} expiresAt={reissued.expiresAt} />
+        </div>
+      )}
       <table style={{ marginTop: 12 }}>
         <thead>
           <tr>
@@ -69,12 +88,18 @@ export function CardsPage() {
                 <span className={`badge badge--${c.status === 'active' ? 'ok' : 'off'}`}>{STATUS_LABEL[c.status]}</span>
                 {c.userPaused === 1 && <span className="badge">ユーザーが一時停止</span>}
                 {c.lockedUntil && c.lockedUntil * 1000 > Date.now() && <span className="badge badge--off">PINロック中</span>}
+                {c.userHidden === 1 && <span className="badge">ウォレット未登録</span>}
               </td>
               <td>
                 <div className="row">
                   {(c.failedAttempts > 0 || (c.lockedUntil && c.lockedUntil * 1000 > Date.now())) && (
                     <button className="ghost" onClick={() => unlock(c.id)}>
                       ロック解除
+                    </button>
+                  )}
+                  {c.userHidden === 1 && (
+                    <button className="ghost" onClick={() => reissue(c.id)}>
+                      登録コードを再発行
                     </button>
                   )}
                   {c.status === 'active' && (

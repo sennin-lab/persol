@@ -39,7 +39,7 @@ export function CardManagement() {
           className="m3-ripple-host inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold text-m3-primary hover:bg-m3-primary/10"
         >
           <i className="fa-solid fa-plus" />
-          QRで追加
+          登録コードで追加
         </button>
       </div>
 
@@ -79,7 +79,7 @@ export function CardManagement() {
         onConfirm={() => void removeConfirmed()}
         onCancel={() => setTarget(null)}
       >
-        「{target?.id}」をこの端末から外します。QRで戻せます。
+        「{target?.id}」をこの端末から外します。登録コードがあれば戻せます。
       </ConfirmDialog>
     </>
   );

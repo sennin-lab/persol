@@ -7,6 +7,12 @@ import { fmtDate } from '../../lib/format';
 import { notify } from '../../lib/snackbar';
 import type { Consent } from '../../types';
 
+/** 連携の種類の表示名 */
+const SCOPE_NAME: Record<string, string> = {
+  'card:read': 'カード情報',
+  'card:auth': '本人確認',
+};
+
 /** 外部連携（許可したアプリ）の一覧と取り消し */
 export function ExternalLinks() {
   const feedback = useFeedback();
@@ -58,7 +64,8 @@ export function ExternalLinks() {
             <div className="min-w-0">
               <div className="truncate text-[14px] font-semibold">{c.appName}</div>
               <div className="truncate text-[11px] text-m3-onSurfaceVariant">
-                {c.developer ? `開発者：${c.developer} · ` : ''}許可日 {fmtDate(c.createdAt)}
+                {c.developer ? `開発者：${c.developer} · ` : ''}
+                {SCOPE_NAME[c.scope] ?? c.scope} · 許可日 {fmtDate(c.createdAt)}
               </div>
             </div>
             <button
