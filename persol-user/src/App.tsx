@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { LiquidBackdrop } from './components/common/LiquidBackdrop';
+import { ServerActivity } from './components/common/ServerActivity';
 import { AppLayout } from './components/layout/AppLayout';
 import { isLoggedIn } from './lib/session';
 import { isOnboarded } from './lib/storage';
@@ -9,7 +10,8 @@ import { AccountPage } from './pages/AccountPage';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { OAuthPage } from './pages/OAuthPage';
+import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage';
+import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignupPage } from './pages/SignupPage';
@@ -42,14 +44,16 @@ export default function App() {
   return (
     <>
       <ThemeSync />
+      <ServerActivity />
       <Routes>
         <Route path="/welcome" element={<PublicOnly><WelcomePage /></PublicOnly>} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
 
         <Route element={<RequireLogin />}>
-          {/* 専用ページ（ヘッダー・ボトムバーなし） */}
-          <Route path="/oauth" element={<OAuthPage />} />
+          {/* 外部連携（OAuth 2.0）。ヘッダー・ボトムバーなしの専用ページ */}
+          <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
+          <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/home" replace />} />

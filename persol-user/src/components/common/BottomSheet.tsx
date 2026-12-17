@@ -1,4 +1,5 @@
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface BottomSheetProps {
   open: boolean;
@@ -118,7 +119,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
   const panelTransform = dismissing ? 'translate3d(0, 100%, 0)' : `translate3d(0, ${drag?.dy ?? 0}px, 0)`;
   const panelTransition = drag ? 'none' : `transform ${DISMISS_MS}ms var(--m3-motion-standard)`;
 
-  return (
+  return createPortal(
     <div className="sheet-root">
       {/* 背景：指の動きに合わせて薄くなる（外側の要素で透明度を制御する） */}
       <div
@@ -132,7 +133,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       </div>
 
       {/* 入場・親からの退場のアニメーションは、この外側の要素が担当する */}
-      <div className={`relative z-10 w-full ${closing ? 'm3-sheet-exit' : 'm3-sheet-enter'}`}>
+      <div className={`relative z-10 flex w-full justify-center ${closing ? 'm3-sheet-exit' : 'm3-sheet-enter'}`}>
         <div
           className="sheet-panel space-y-4"
           style={{ transform: panelTransform, transition: panelTransition, touchAction: 'none' }}
@@ -160,6 +161,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

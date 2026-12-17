@@ -4,6 +4,7 @@ import { logout } from '../lib/session';
 const NAV = [
   { to: '/auth-keys', label: '認証キー' },
   { to: '/templates', label: 'デザイン' },
+  { to: '/oauth-clients', label: '連携アプリ' },
   { to: '/users', label: 'ユーザー' },
   { to: '/issue', label: 'カード発行' },
   { to: '/cards', label: '発行済み' },

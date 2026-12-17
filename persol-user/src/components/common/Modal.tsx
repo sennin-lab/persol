@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   open: boolean;
@@ -39,7 +40,7 @@ export function Modal({ open, onClose, children }: ModalProps) {
 
   if (!mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-6">
       <div
         className={`absolute inset-0 bg-black/40 ${closing ? 'm3-scrim-exit' : 'm3-scrim-enter'}`}
@@ -52,6 +53,7 @@ export function Modal({ open, onClose, children }: ModalProps) {
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

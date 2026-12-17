@@ -12,6 +12,15 @@ export function HomePage() {
   const navigate = useNavigate();
   const feedback = useFeedback();
   const [infoOpen, setInfoOpen] = useState(false);
+  const [infoMode, setInfoMode] = useState<'info' | 'pin'>('info');
+  // 開くたびに作り直して、開いた時の画面を確実に反映する
+  const [infoSession, setInfoSession] = useState(0);
+  const openInfo = (mode: 'info' | 'pin') => {
+    feedback('tap');
+    setInfoMode(mode);
+    setInfoSession((n) => n + 1);
+    setInfoOpen(true);
+  };
   const [direction, setDirection] = useState<'next' | 'prev' | null>(null);
 
   const card = state.cards.find((c) => c.key === state.activeCardId) ?? state.cards[0];
@@ -75,6 +84,23 @@ export function HomePage() {
           <AccessCard card={card} onTap={flip} />
         </div>
 
+        {/* 管理者から配布された直後など、PINが未設定の時は設定を促す */}
+        {!card.hasPin && (
+          <div className="m3-view-enter flex items-center justify-between gap-3 rounded-[20px] bg-m3-primaryContainer px-4 py-3 text-m3-onPrimaryContainer">
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold">PINを設定してください</div>
+              <div className="text-[11px] opacity-80">認証の前に、4桁のPINを決めてください</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openInfo('pin')}
+              className="m3-ripple-host shrink-0 rounded-full bg-m3-primary px-4 py-2 text-[12px] font-semibold text-m3-onPrimary"
+            >
+              PINを設定
+            </button>
+          </div>
+        )}
+
         {/* 中央寄せ：状態の表示 → カード情報ボタン */}
         <div className="flex flex-col items-center gap-2">
           {state_ !== '有効' && (
@@ -85,10 +111,7 @@ export function HomePage() {
           )}
           <button
             type="button"
-            onClick={() => {
-              feedback('tap');
-              setInfoOpen(true);
-            }}
+            onClick={() => openInfo('info')}
             className="m3-ripple-host inline-flex items-center gap-1.5 rounded-full bg-m3-surfaceContainerLow px-4 py-2 text-[12px] font-semibold text-m3-primary hover:bg-m3-surfaceContainer"
           >
             <i className="fa-solid fa-circle-info" />
@@ -113,7 +136,13 @@ export function HomePage() {
         )}
       </div>
 
-      <CardInfoSheet card={card} open={infoOpen} onClose={() => setInfoOpen(false)} />
+      <CardInfoSheet
+        key={infoSession}
+        card={card}
+        open={infoOpen}
+        initialMode={infoMode}
+        onClose={() => setInfoOpen(false)}
+      />
     </>
   );
 }

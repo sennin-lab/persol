@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { api, errorMessage } from '../lib/api';
+
+interface Client {
+  clientId: string;
+  name: string;
+  developer: string | null;
+  redirectUris: string;
+  revoked: number;
+  createdAt: number;
+  confidential: number;
+}
+
+interface Created {
+  clientId: string;
+  clientSecret: string | null;
+  redirectUris: string[];
+  confidential: boolean;
+}
+
+/** 連携アプリ（OAuth 2.0 のクライアント）の登録・一覧・無効化 */
+export function OAuthClientsPage() {
+  const [clients, setClients] = useState<Client[]>([]);
+  const [name, setName] = useState('');
+  const [developer, setDeveloper] = useState('');
+  const [uris, setUris] = useState('');
+  const [confidential, setConfidential] = useState(true);
+  const [created, setCreated] = useState<Created | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const r = await api<{ clients: Client[] }>('GET', '/api/admin/oauth-clients');
+      setClients(r.clients);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const create = async () => {
+    setError(null);
+    setCreated(null);
+    try {
+      const redirectUris = uris
+        .split('\n')
+        .map((u) => u.trim())
+        .filter(Boolean);
+      const r = await api<Created>('POST', '/api/admin/oauth-clients', {
+        name,
+        developer: developer || undefined,
+        redirectUris,
+        confidential,
+      });
+      setCreated(r);
+      setName('');
+      setDeveloper('');
+      setUris('');
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const revoke = async (clientId: string) => {
+    if (!window.confirm('この連携アプリを無効にしますか？ 発行済みの連携もすべて取り消されます。')) return;
+    try {
+      await api('POST', `/api/admin/oauth-clients/${clientId}/revoke`);
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  return (
+    <div className="split">
+      <section className="panel">
+        <h2>連携アプリを登録</h2>
+        <p className="muted small">
+          外部アプリがカード情報を読むための登録です。戻り先（リダイレクトURI）は、登録した値と完全一致したものだけ使えます。
+        </p>
+        <div className="form-grid" style={{ marginTop: 12 }}>
+          <label>
+            アプリ名
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            開発者
+            <input value={developer} onChange={(e) => setDeveloper(e.target.value)} />
+          </label>
+          <label className="span2">
+            戻り先（1行に1つ。https、またはlocalhostのhttp）
+            <textarea rows={3} value={uris} onChange={(e) => setUris(e.target.value)} placeholder="https://example.com/callback" />
+          </label>
+          <label className="span2">
+            <span className="row">
+              <input type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} />
+              サーバーで秘密を保管できる（機密クライアント。オフにすると PKCE 必須の公開クライアント）
+            </span>
+          </label>
+        </div>
+        <div className="row">
+          <button onClick={create} disabled={!name.trim() || !uris.trim()}>
+            登録する
+          </button>
+        </div>
+
+        {created && (
+          <div className="panel-note" style={{ marginTop: 12 }}>
+            <strong>登録しました（秘密は今だけ表示されます。控えてください）</strong>
+            <p className="small">
+              client_id：<code>{created.clientId}</code>
+            </p>
+            <p className="small">
+              client_secret：<code>{created.clientSecret ?? '（公開クライアントのため無し）'}</code>
+            </p>
+          </div>
+        )}
+        {error && <p className="error">{error}</p>}
+      </section>
+
+      <section className="panel">
+        <h2>登録済みの連携アプリ</h2>
+        <ul className="list" style={{ marginTop: 12 }}>
+          {clients.map((c) => (
+            <li key={c.clientId} className="list__row">
+              <div>
+                <strong>{c.name}</strong>
+                {c.revoked === 1 && <span className="badge badge--off">無効</span>}
+                <div className="muted small">
+                  {c.developer ? `開発者：${c.developer} ・ ` : ''}
+                  {c.confidential ? '機密' : '公開（PKCE）'}
+                </div>
+                <div className="small">
+                  <code>{c.clientId}</code>
+                </div>
+                <div className="muted small">{JSON.parse(c.redirectUris).join(' / ')}</div>
+              </div>
+              {c.revoked === 0 && (
+                <button className="ghost" onClick={() => revoke(c.clientId)}>
+                  無効にする
+                </button>
+              )}
+            </li>
+          ))}
+          {clients.length === 0 && <li className="muted">まだ登録されていません</li>}
+        </ul>
+      </section>
+    </div>
+  );
+}

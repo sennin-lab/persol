@@ -24,19 +24,47 @@ export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string): void => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = (): void => localStorage.removeItem(TOKEN_KEY);
 
-export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+// 通信中の件数（画面の「サーバーに問い合わせ中」表示に使う）
+let pending = 0;
+const activityListeners = new Set<(pending: number) => void>();
+export function subscribeActivity(listener: (pending: number) => void): () => void {
+  activityListeners.add(listener);
+  return () => {
+    activityListeners.delete(listener);
+  };
+}
+const bumpActivity = (delta: number) => {
+  pending = Math.max(0, pending + delta);
+  activityListeners.forEach((l) => l(pending));
+};
+
+export interface ApiOptions {
+  /** 外部アプリのアクセストークンで呼ぶとき（ログイン中のトークンの代わりに使う） */
+  accessToken?: string;
+}
+
+export async function api<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  options: ApiOptions = {},
+): Promise<T> {
   if (!PROXY_URL) throw new ApiError(0, 'proxy_not_configured');
 
+  const bearer = options.accessToken ?? getToken() ?? undefined;
+  bumpActivity(1);
   let res: Response;
   try {
     res = await fetch(PROXY_URL, {
       method: 'POST',
       // text/plain にすると CORS のプリフライトが起きない
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ method, path, body, token: getToken() ?? undefined }),
+      body: JSON.stringify({ method, path, body, token: bearer }),
     });
   } catch {
     throw new ApiError(0, 'network_error');
+  } finally {
+    bumpActivity(-1);
   }
 
   let data: ProxyResponse<T>;
@@ -47,7 +75,8 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: st
   }
 
   if (data.status >= 200 && data.status < 300) return data.body as T;
-  if (data.status === 401) clearToken();
+  // ログイン中のトークンが無効になった時だけ、ログイン情報を消す
+  if (data.status === 401 && !options.accessToken) clearToken();
   const payload = (data.body ?? {}) as Record<string, unknown>;
   throw new ApiError(data.status, String(payload.error ?? 'request_failed'), payload);
 }
@@ -60,7 +89,11 @@ const MESSAGES: Record<string, string> = {
   unauthorized: 'ログインが必要です（再ログインしてください）',
   not_found: '対象が見つかりません',
   card_not_found: 'カードが見つかりません',
-  card_not_owned: 'このカードはこのアカウントに発行されていません',
+  card_not_owned: 'このカードは別のアカウントに登録されています。この端末には登録できません',
+  invalid_redirect_uri: '連携先の戻り先が、この連携アプリに登録されていません',
+  invalid_scope: '要求された権限は許可されていません',
+  invalid_code_challenge: 'セキュリティ情報（PKCE）が正しくありません',
+  invalid_client: 'この連携アプリは無効、または登録されていません',
   invalid_qr: 'QRコードの内容が正しくありません',
   card_not_in_wallet: 'このカードはウォレットに登録されていません。QRを読み取り直してください',
   card_not_usable: 'このカードは現在利用できません',

@@ -7,6 +7,7 @@ import { CardsPage } from './pages/CardsPage';
 import { IssuePage } from './pages/IssuePage';
 import { LoginPage } from './pages/LoginPage';
 import { TemplatesPage } from './pages/TemplatesPage';
+import { OAuthClientsPage } from './pages/OAuthClientsPage';
 import { UsersPage } from './pages/UsersPage';
 import { VerifyPage } from './pages/VerifyPage';
 
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/auth-keys" replace />} />
           <Route path="/auth-keys" element={<AuthKeysPage />} />
           <Route path="/templates" element={<TemplatesPage />} />
+          <Route path="/oauth-clients" element={<OAuthClientsPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/issue" element={<IssuePage />} />
           <Route path="/cards" element={<CardsPage />} />

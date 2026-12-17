@@ -764,3 +764,62 @@ body {
   .app-shell:not(.sidebar-open) .m3-nav-toggle-label { display: none; }
   .app-shell.sidebar-open .m3-nav-toggle { justify-content: space-between; }
 }
+
+/* ===== サーバーに問い合わせ中（Google 風の 4 色のバー） ===== */
+.server-activity { position: fixed; top: 0; left: 0; right: 0; z-index: 90; pointer-events: none; }
+.server-activity__bar { position: relative; height: 3px; overflow: hidden; background: rgba(11, 87, 208, 0.12); }
+.server-activity__bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, #4285f4, #ea4335, #fbbc05, #34a853);
+  animation: serverBar 1.2s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+}
+@keyframes serverBar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+.server-activity__pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f1f1f;
+  white-space: nowrap;
+}
+.server-activity__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  animation: serverDot 1.2s steps(1) infinite;
+}
+@keyframes serverDot {
+  0% { background: #4285f4; }
+  25% { background: #ea4335; }
+  50% { background: #fbbc05; }
+  75% { background: #34a853; }
+}
+
+/* ===== 下からのシート：画面の大きさに合わせる（スマホは下から、PCは中央） ===== */
+.sheet-root .sheet-panel {
+  width: min(100%, 560px);
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 840px) {
+  .sheet-root { justify-content: center; padding: 24px; }
+  .sheet-root .sheet-panel { border-radius: 32px; padding: 20px 28px 26px; }
+}

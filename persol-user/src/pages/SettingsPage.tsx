@@ -4,6 +4,7 @@ import { Switch } from '../components/common/Switch';
 import { CardManagement } from '../components/settings/CardManagement';
 import { ExternalLinks } from '../components/settings/ExternalLinks';
 import { enableGyro } from '../lib/gyro';
+import { startDemoOAuth } from '../lib/oauthClient';
 import { notify } from '../lib/snackbar';
 import { useAppStore } from '../store/AppContext';
 import type { SettingKey } from '../types';
@@ -111,7 +112,7 @@ export function SettingsPage() {
         {state.settings.beta && (
           <button
             type="button"
-            onClick={() => navigate('/oauth')}
+            onClick={() => void startDemoOAuth(navigate).then((err) => err && notify(err, 'err'))}
             className="m3-ripple-host flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-m3-surfaceContainer"
           >
             <span className="flex items-center gap-3 text-[14px] font-semibold text-m3-onSurface">

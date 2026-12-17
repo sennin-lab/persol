@@ -15,15 +15,17 @@ interface CardInfoSheetProps {
   card: WalletCard;
   open: boolean;
   onClose: () => void;
+  /** 開いた時に最初に出す画面（PIN未設定の案内からは 'pin'） */
+  initialMode?: 'info' | 'pin';
 }
 
 // シートの退場アニメーションが終わってから一覧を取り直す（表示が切り替わって見えないように）
 const RESYNC_DELAY_MS = 300;
 
-export function CardInfoSheet({ card, open, onClose }: CardInfoSheetProps) {
+export function CardInfoSheet({ card, open, onClose, initialMode = 'info' }: CardInfoSheetProps) {
   const { dispatch } = useAppStore();
   const feedback = useFeedback();
-  const [mode, setMode] = useState<'info' | 'pin'>('info');
+  const [mode, setMode] = useState<'info' | 'pin'>(initialMode);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
